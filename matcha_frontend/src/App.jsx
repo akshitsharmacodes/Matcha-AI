@@ -7,6 +7,7 @@ import CareersPage from './pages/CareersPage';
 import ProfilePage from './pages/ProfilePage';
 import InterviewPortal from './pages/InterviewPortal';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 import { Toaster } from 'react-hot-toast';
 
 function App() {
@@ -46,7 +47,7 @@ function App() {
             {/* Interview Portal (Public but token protected) */}
             <Route 
               path="/interview/:token" 
-              element={<InterviewPortal />} 
+              element={<ErrorBoundary><InterviewPortal /></ErrorBoundary>} 
             />
             <Route 
               path="/interview" 

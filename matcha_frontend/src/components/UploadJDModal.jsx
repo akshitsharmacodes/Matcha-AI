@@ -60,9 +60,9 @@ export default function UploadJDModal({ isOpen, onClose, onRefresh }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
-      <div className="w-[500px] max-w-[95vw] bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col relative">
-        <div className="flex justify-between items-center px-8 py-6 border-b border-hairline bg-canvas">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-md p-4">
+      <Card className="w-[500px] max-w-[95vw] max-h-[90vh] overflow-y-auto relative animate-in fade-in zoom-in duration-200 p-0 flex flex-col">
+        <div className="flex justify-between items-center px-8 py-6 border-b border-hairline bg-surface-card">
           <h2 className="font-display text-[28px] text-ink tracking-tight">New Job Pipeline</h2>
           <button onClick={onClose} className="text-muted hover:text-ink p-2 transition-colors rounded-full hover:bg-canvas-soft"><X size={24} /></button>
         </div>
@@ -77,7 +77,7 @@ export default function UploadJDModal({ isOpen, onClose, onRefresh }) {
                  </div>
                </div>
                <h4 className="text-[32px] font-display text-ink mb-4 tracking-tight">Pipeline Created!</h4>
-               <p className="text-body text-[16px] max-w-xs mx-auto leading-relaxed">
+               <p className="text-body text-[16px] max-w-md mx-auto leading-relaxed">
                  Your new job pipeline is provisioned and ready to start evaluating candidates.
                </p>
              </div>
@@ -121,9 +121,9 @@ export default function UploadJDModal({ isOpen, onClose, onRefresh }) {
                 <div>
                   <label className="block text-[14px] font-medium text-ink mb-2">JD Blueprint (PDF)</label>
                   <label 
-                    className="border border-dashed border-hairline-strong rounded-xl p-8 flex flex-col items-center justify-center hover:bg-canvas transition-colors cursor-pointer bg-surface-card"
+                    className="border border-dashed border-hairline-strong rounded-xl p-8 flex flex-col items-center justify-center hover:bg-emerald-50 hover:border-emerald-500 transition-colors cursor-pointer bg-surface-card group"
                   >
-                    <div className={`p-4 rounded-full mb-4 transition-colors ${jdFile ? 'bg-canvas-soft text-ink border border-hairline' : 'bg-canvas text-muted border border-transparent'}`}>
+                    <div className={`p-4 rounded-full mb-4 transition-colors ${jdFile ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-canvas text-muted border border-transparent group-hover:text-emerald-500 group-hover:border-emerald-200'}`}>
                       {jdFile ? <FileText size={24} /> : <UploadCloud size={24} />}
                     </div>
                     {jdFile ? (
@@ -164,7 +164,7 @@ export default function UploadJDModal({ isOpen, onClose, onRefresh }) {
             </form>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

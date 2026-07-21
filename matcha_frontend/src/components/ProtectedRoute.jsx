@@ -26,10 +26,13 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (!isLoaded || isChecking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-4 border-slate-200 border-t-green-600"></div>
-          <p className="text-slate-500 font-medium">Authorizing...</p>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-500 font-sans">
+        <div className="flex flex-col items-center gap-4 bg-surface-card p-8 rounded-3xl shadow-xl border border-hairline/50">
+          <div className="relative">
+            <div className="absolute inset-0 border-4 border-emerald-500/20 rounded-full"></div>
+            <div className="animate-spin rounded-full h-14 w-14 border-4 border-transparent border-t-emerald-500 relative z-10"></div>
+          </div>
+          <p className="text-ink font-medium text-[15px] animate-pulse">Loading workspace...</p>
         </div>
       </div>
     );
@@ -54,13 +57,13 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (userRole === 'hr' && !isHrApproved) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md text-center">
-          <h2 className="text-2xl font-bold text-slate-900 mb-4">Pending Validation</h2>
-          <p className="text-slate-600 mb-6">
+      <div className="min-h-screen flex items-center justify-center bg-canvas p-4 font-sans">
+        <div className="bg-surface-card p-8 rounded-2xl shadow-xl max-w-md text-center border border-hairline">
+          <h2 className="text-[24px] font-display font-bold text-ink mb-4 tracking-tight">Pending Validation</h2>
+          <p className="text-[15px] text-body mb-6 leading-relaxed">
             Your HR account is pending admin approval. Please wait until your credentials are validated.
           </p>
-          <a href="/" className="text-indigo-600 font-bold hover:underline">Return to Home</a>
+          <a href="/" className="text-ink font-bold hover:opacity-80 transition-opacity underline">Return to Home</a>
         </div>
       </div>
     );

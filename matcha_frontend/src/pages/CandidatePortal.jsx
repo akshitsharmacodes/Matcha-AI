@@ -116,26 +116,19 @@ export default function CandidatePortal() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col font-sans text-ink">
-      <TopNav />
+    <div className="min-h-screen bg-canvas flex flex-col font-sans text-ink relative overflow-hidden">
+      {/* Sky and Lavender Dual Orb Atmospheric Background */}
+      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-sky)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none translate-x-1/4 -translate-y-1/4 z-0"></div>
+      <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-lavender)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none -translate-x-1/4 translate-y-1/4 z-0"></div>
 
-      {/* HERO SECTION */}
-      <div className="bg-canvas py-[96px] px-6 text-center relative overflow-hidden border-b border-hairline-soft">
-        <div className="absolute top-1/2 left-1/2 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-sky)_0%,_transparent_60%)] opacity-40 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none -translate-x-1/2 -translate-y-1/2"></div>
-        
-        <h2 className="font-display text-[48px] md:text-[64px] font-light tracking-tight mb-4 relative z-10 text-ink">
-          Candidate Portal
-        </h2>
-        <p className="text-body max-w-2xl mx-auto text-[16px] leading-[1.5] relative z-10">
-          Upload your profile once. Let our AI instantly match your skills to the perfect role and fast-track your interview.
-        </p>
-      </div>
+      <div className="relative z-10 flex flex-col min-h-screen">
+        <TopNav />
 
-      <main className="max-w-[1200px] mx-auto w-full px-6 py-[64px] flex-1 grid grid-cols-1 md:grid-cols-12 gap-8">
+        <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex-1 grid grid-cols-1 md:grid-cols-12 gap-8 h-[calc(100vh-144px)] min-h-[500px]">
         
         {/* LEFT COLUMN: JOB BOARD */}
-        <div className="md:col-span-7">
-          <div className="flex items-center justify-between mb-6 border-b border-hairline pb-4">
+        <div className="md:col-span-7 flex flex-col h-full overflow-hidden">
+          <div className="flex items-center justify-between mb-6 border-b border-hairline pb-4 shrink-0">
             <h3 className="text-[20px] font-medium font-sans text-ink flex items-center gap-2">
               <Briefcase size={20} className="text-muted" />
               Open Positions
@@ -145,9 +138,9 @@ export default function CandidatePortal() {
             </span>
           </div>
           
-          <div className="flex flex-col gap-4 pb-12">
+          <div className="flex flex-col gap-4 pb-12 overflow-y-auto pr-2 custom-scrollbar flex-1">
             {availableJobs.length === 0 ? (
-              <Card className="text-center py-12 transition-opacity duration-500">
+              <Card className="text-center py-12 transition-opacity duration-500 shrink-0">
                 <Briefcase size={40} className="text-muted-soft mx-auto mb-4" />
                 <p className="text-[16px] text-body">No open positions available at the moment.</p>
               </Card>
@@ -159,45 +152,46 @@ export default function CandidatePortal() {
                 return (
                   <Card 
                     key={job.id} 
+                    interactive={true}
                     onClick={() => handleJobSelect(job)}
-                    style={{ animationDelay: `${index * 100}ms` }}
-                    className={`cursor-pointer transition-all duration-300 p-0 overflow-hidden group hover:-translate-y-1 ${isSelected ? 'border-ink ring-1 ring-ink shadow-md scale-[1.01]' : 'hover:border-hairline-strong hover:shadow-md'}`}
+                    style={{ animationDelay: `${index * 50}ms` }}
+                    className={`cursor-pointer p-0 overflow-hidden group shrink-0 animate-in slide-in-from-bottom-2 fade-in duration-500 fill-mode-both ${isSelected ? 'border-ink ring-1 ring-ink shadow-md' : ''}`}
                   >
-                    <div className={`p-[24px] transition-colors duration-300 ${isSelected ? 'bg-canvas-soft' : 'bg-canvas group-hover:bg-canvas-soft/50'}`}>
+                    <div className={`p-[20px] transition-colors duration-300 ${isSelected ? 'bg-canvas-soft' : 'bg-canvas group-hover:bg-canvas-soft/50'}`}>
                       <div className="flex justify-between items-start mb-3">
-                        <h4 className={`text-[18px] font-medium font-sans transition-colors duration-300 ${isSelected ? 'text-ink' : 'text-body-strong group-hover:text-ink'}`}>
+                        <h4 className={`text-[16px] font-medium font-sans transition-colors duration-300 ${isSelected ? 'text-ink' : 'text-body-strong group-hover:text-ink'}`}>
                           {job.title}
                         </h4>
                         <div className="flex items-center gap-3">
-                          {isSelected && <CheckCircle2 className="text-ink transition-transform duration-300" size={20} />}
+                          {isSelected && <CheckCircle2 className="text-ink transition-transform duration-300" size={18} />}
                           <button 
                             onClick={(e) => toggleJobExpand(job.id, e)}
                             className="text-muted hover:text-ink transition-all duration-300 p-1 hover:bg-canvas rounded-full"
                           >
                             <div className={`transform transition-transform duration-300 ${isExpanded ? 'rotate-180' : 'rotate-0'}`}>
-                              <ChevronDown size={20} />
+                              <ChevronDown size={18} />
                             </div>
                           </button>
                         </div>
                       </div>
                       
-                      <div className="flex flex-wrap gap-4 text-[14px] text-body">
+                      <div className="flex flex-wrap gap-4 text-[13px] text-body">
                         <span className="flex items-center gap-1.5 transition-colors group-hover:text-ink">
-                          <MapPin size={16} className="text-muted-soft group-hover:text-muted transition-colors"/> Remote / Hybrid
+                          <MapPin size={14} className="text-muted-soft group-hover:text-muted transition-colors"/> Remote / Hybrid
                         </span>
                         <span className="flex items-center gap-1.5 transition-colors group-hover:text-ink">
-                          <Clock size={16} className="text-muted-soft group-hover:text-muted transition-colors"/> Full-time
+                          <Clock size={14} className="text-muted-soft group-hover:text-muted transition-colors"/> Full-time
                         </span>
                       </div>
                     </div>
 
-                    <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'}`}>
-                      <div className="border-t border-hairline bg-canvas-soft p-[24px]">
-                        <h5 className="font-sans font-medium text-[15px] text-ink flex items-center gap-2 mb-3">
-                          <FileText size={16} className="text-muted" />
+                    <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[500px] opacity-100 overflow-y-auto custom-scrollbar' : 'max-h-0 opacity-0'}`}>
+                      <div className="border-t border-hairline bg-canvas-soft p-[20px]">
+                        <h5 className="font-sans font-medium text-[14px] text-ink flex items-center gap-2 mb-2">
+                          <FileText size={14} className="text-muted" />
                           About the Role
                         </h5>
-                        <div className="prose prose-sm prose-slate max-w-none text-[14px] text-body leading-[1.6]">
+                        <div className="prose prose-sm prose-slate max-w-none text-[13px] text-body leading-[1.6]">
                           {job.raw_text ? (
                             <p className="whitespace-pre-wrap">{job.raw_text}</p>
                           ) : (
@@ -214,7 +208,7 @@ export default function CandidatePortal() {
         </div>
 
         {/* RIGHT COLUMN: APPLICATION ZONE */}
-        <div className="md:col-span-5 relative">
+        <div className="md:col-span-5 h-full flex flex-col">
           <div className="sticky top-[100px] transition-all duration-500">
             <Card className="shadow-lg overflow-hidden transition-all duration-500">
               <div className="mb-8">
@@ -259,12 +253,12 @@ export default function CandidatePortal() {
                       <label className="block text-[14px] font-medium text-ink mb-2">Upload Resume (PDF)</label>
                       <div
                         className={`border border-dashed rounded-xl p-8 flex flex-col items-center justify-center transition-all duration-200 group
-                          ${(!selectedJob || isSubmitting) ? 'opacity-50 cursor-not-allowed bg-canvas border-hairline' : 'cursor-pointer hover:bg-canvas-soft hover:border-ink'}
-                          ${dragActive ? 'border-ink bg-canvas-soft' : 'border-hairline-strong bg-surface-card'}`}
+                          ${(!selectedJob || isSubmitting) ? 'opacity-50 cursor-not-allowed bg-canvas border-hairline' : 'cursor-pointer hover:bg-emerald-50 hover:border-emerald-500'}
+                          ${dragActive ? 'border-emerald-500 bg-emerald-50' : 'border-hairline-strong bg-surface-card'}`}
                         onDragEnter={handleDrag} onDragOver={handleDrag} onDragLeave={handleDrag} onDrop={handleDrop}
                         onClick={() => selectedJob && !isSubmitting && document.getElementById('resume-upload').click()}
                       >
-                        <div className={`p-4 rounded-full mb-4 transition-colors ${dragActive || resumeFile ? 'bg-canvas-soft text-ink border border-hairline' : 'bg-canvas text-muted border border-transparent group-hover:border-hairline'}`}>
+                        <div className={`p-4 rounded-full mb-4 transition-colors ${dragActive || resumeFile ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-canvas text-muted border border-transparent group-hover:text-emerald-500 group-hover:border-emerald-200'}`}>
                           <UploadCloud size={24} />
                         </div>
                         <p className="text-[14px] text-ink font-medium text-center mb-1">
@@ -309,7 +303,7 @@ export default function CandidatePortal() {
                     </div>
                   </div>
                   <h4 className="text-[32px] font-display text-ink mb-4 tracking-tight animate-in slide-in-from-bottom-2 duration-500 delay-100">Application Sent!</h4>
-                  <p className="w-full text-body text-[16px] mb-10 max-w-md mx-auto leading-relaxed text-center animate-in slide-in-from-bottom-2 duration-500 delay-200">
+                  <p className="w-full max-w-md mx-auto text-body text-[16px] mb-10 leading-relaxed text-center animate-in slide-in-from-bottom-2 duration-500 delay-200">
                     Our AI agent has successfully screened your profile. The HR team is now reviewing your personalized assessment.
                   </p>
                   <Button variant="outline" onClick={resetForm} className="px-8 py-3 rounded-full hover:shadow-md hover:-translate-y-0.5 transition-all animate-in slide-in-from-bottom-2 duration-500 delay-300">
@@ -321,9 +315,9 @@ export default function CandidatePortal() {
           </div>
         </div>
 
-      </main>
-
-      <Footer />
+        </main>
+        <Footer />
+      </div>
     </div>
   );
 }

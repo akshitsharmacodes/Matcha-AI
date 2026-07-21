@@ -104,7 +104,7 @@ export default function HRDashboard() {
         headers: { Authorization: `Bearer ${token}` }
       });
       toast.success("Link Generated & Email Sent!", { id: 'schedule-toast' });
-      
+
       if (selectedCandidate && selectedCandidate.id === candidateId) {
         setSelectedCandidate({
           ...selectedCandidate,
@@ -138,37 +138,37 @@ export default function HRDashboard() {
     }
   };
 
-  const filteredCandidates = activeTab === 'All' 
-    ? candidates 
+  const filteredCandidates = activeTab === 'All'
+    ? candidates
     : candidates.filter(c => c.status === activeTab);
 
   return (
     <DashboardLayout>
-      <div className="relative min-h-[calc(100vh-64px)] overflow-hidden flex bg-canvas">
+      <div className="relative min-h-[calc(100vh-80px)] md:h-[calc(100vh-80px)] flex bg-canvas">
         {/* Mint Orb Atmospheric Background */}
         <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-mint)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none translate-x-1/4 -translate-y-1/4 z-0"></div>
 
         {/* Master-Detail Split Container */}
-        <div className="flex w-full h-[calc(100vh-64px)] relative z-10 pt-[48px]">
-          
+        <div className="flex flex-col md:grid md:grid-cols-12 w-full h-full relative z-10">
+
           {/* LEFT COLUMN: Candidate List */}
-          <div className="w-[450px] shrink-0 border-r border-hairline flex flex-col h-full bg-canvas shadow-[10px_0_15px_-3px_rgba(0,0,0,0.1)] z-10">
+          <div className="w-full md:col-span-5 lg:col-span-4 xl:col-span-3 border-r border-hairline flex flex-col md:h-[calc(100vh-80px)] bg-canvas shadow-[10px_0_15px_-3px_rgba(0,0,0,0.1)] z-10 shrink-0">
             {/* Header & Filters */}
             <div className="px-6 pb-6 pt-2 shrink-0">
               <div className="flex justify-between items-center mb-6">
-                 <div>
-                   <h2 className="font-display text-[32px] font-light tracking-tight text-ink leading-none">Candidates</h2>
-                 </div>
-                 <Button onClick={() => setIsModalOpen(true)} className="px-3 py-2 h-auto text-[13px]">
-                   <UploadCloud size={16} className="mr-1.5" />
-                   New JD
-                 </Button>
+                <div>
+                  <h2 className="font-display text-[32px] font-light tracking-tight text-ink leading-none">Candidates</h2>
+                </div>
+                <Button onClick={() => setIsModalOpen(true)} className="px-3 py-2 h-auto text-[13px]">
+                  <UploadCloud size={16} className="mr-1.5" />
+                  New JD
+                </Button>
               </div>
 
               {error && <div className="mb-4 p-3 bg-canvas-soft border border-hairline-strong text-ink rounded-lg font-medium text-[13px] flex items-center gap-2"><X size={16} className="text-muted shrink-0" /> {error}</div>}
 
               {/* TAB FILTERS */}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-1">
                 {['All', ...STATUS_OPTIONS].map(tab => (
                   <button
                     key={tab}
@@ -185,7 +185,7 @@ export default function HRDashboard() {
             </div>
 
             {/* Candidate Cards List */}
-            <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-2 relative">
+            <div className="flex-1 overflow-y-auto custom-scrollbar px-4 pb-6 space-y-2 relative">
               {isLoading ? (
                 <div className="text-muted text-center py-10 flex flex-col items-center justify-center gap-3">
                   <div className="animate-spin rounded-full h-6 w-6 border border-ink border-t-transparent"></div>
@@ -200,9 +200,9 @@ export default function HRDashboard() {
                   <div
                     key={candidate.id}
                     onClick={() => setSelectedCandidate(candidate)}
-                    className={`p-4 rounded-xl cursor-pointer transition-all border ${selectedCandidate?.id === candidate.id ? 'bg-canvas-soft border-ink shadow-md scale-[1.01]' : 'bg-surface-card border-hairline hover:border-hairline-strong hover:bg-canvas'}`}
+                    className={`p-4 rounded-xl cursor-pointer transition-all duration-300 border ${selectedCandidate?.id === candidate.id ? 'bg-canvas-soft border-ink shadow-md scale-[1.01]' : 'bg-surface-card border-hairline hover:border-hairline-strong hover:bg-canvas-soft/80'}`}
                   >
-                    <div className="flex justify-between items-start mb-2">
+                    <div className="flex justify-between items-start mb-1">
                       <h4 className="font-bold text-[15px] font-sans text-ink leading-tight pr-2">{candidate.name}</h4>
                       {candidate.status === 'Evaluating' ? (
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted uppercase tracking-wider shrink-0 bg-canvas px-2 py-0.5 rounded-full border border-hairline">
@@ -215,18 +215,19 @@ export default function HRDashboard() {
                         </span>
                       )}
                     </div>
-                    <p className="text-[13px] text-body line-clamp-1 mb-3">{candidate.role}</p>
+                    <p className="text-[12px] text-muted mb-0.5 truncate">{candidate.email}</p>
+                    <p className="text-[13px] text-body line-clamp-1 mb-3 font-medium">{candidate.role}</p>
                     <div className="flex items-center justify-between">
-                       <span className="text-[11px] font-bold text-ink/70 uppercase tracking-wider bg-canvas border border-hairline px-2 py-0.5 rounded-md">
-                         {candidate.status}
-                       </span>
-                       <button 
-                          onClick={(e) => handleDeleteCandidate(candidate.id, e)} 
-                          className="text-muted hover:text-red-500 transition-colors p-1.5 rounded-md hover:bg-red-500/10"
-                          title="Delete Candidate"
-                       >
-                          <Trash2 size={14} />
-                       </button>
+                      <span className="text-[11px] font-bold text-ink/70 uppercase tracking-wider bg-canvas border border-hairline px-2 py-0.5 rounded-md">
+                        {candidate.status}
+                      </span>
+                      <button
+                        onClick={(e) => handleDeleteCandidate(candidate.id, e)}
+                        className="text-muted hover:text-red-500 transition-colors p-1.5 rounded-md hover:bg-red-500/10"
+                        title="Delete Candidate"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   </div>
                 ))
@@ -235,7 +236,7 @@ export default function HRDashboard() {
           </div>
 
           {/* RIGHT COLUMN: Candidate Detail Profile */}
-          <div className="flex-1 flex flex-col h-full overflow-y-auto bg-canvas-soft/30">
+          <div className="w-full md:col-span-7 lg:col-span-8 xl:col-span-9 flex flex-col h-auto md:h-[calc(100vh-80px)] md:overflow-y-auto custom-scrollbar bg-canvas-soft/30">
             {!selectedCandidate ? (
               <div className="w-full h-full flex flex-col items-center justify-center text-muted">
                 <div className="w-24 h-24 bg-canvas border border-hairline rounded-full flex items-center justify-center mb-6 shadow-sm">
@@ -249,10 +250,13 @@ export default function HRDashboard() {
                 {/* Profile Header */}
                 <div className="flex justify-between items-start mb-8 pb-6 border-b border-hairline">
                   <div>
-                    <h2 className="font-display text-[36px] text-ink break-words line-clamp-2 leading-tight mb-2">{selectedCandidate.name}</h2>
-                    <p className="font-sans text-[16px] text-body">{selectedCandidate.role}</p>
+                    <h2 className="font-display text-[36px] text-ink break-words line-clamp-2 leading-tight mb-1">{selectedCandidate.name}</h2>
+                    <p className="font-sans text-[15px] text-muted mb-2 flex items-center gap-2">
+                      <a href={`mailto:${selectedCandidate.email}`} className="hover:text-ink transition-colors underline decoration-hairline underline-offset-4">{selectedCandidate.email}</a>
+                    </p>
+                    <p className="font-sans text-[16px] text-body font-medium bg-canvas-soft border border-hairline inline-block px-3 py-1 rounded-lg shadow-sm">{selectedCandidate.role}</p>
                   </div>
-                  
+
                   <div className="flex flex-col items-end gap-3 shrink-0 ml-6">
                     {selectedCandidate.status !== 'Evaluating' && (
                       <div className="flex flex-col items-end">
@@ -262,30 +266,30 @@ export default function HRDashboard() {
                         </span>
                       </div>
                     )}
-                    
+
                     {selectedCandidate.status === 'Shortlisted' && (
-                       <Button 
-                         onClick={() => handleScheduleInterview(selectedCandidate.id)}
-                         disabled={isGeneratingLink}
-                         className="mb-2 bg-ink text-canvas hover:bg-ink/90 flex items-center gap-2"
-                       >
-                         {isGeneratingLink ? <Loader2 className="animate-spin" size={16}/> : <Link size={16}/>}
-                         Move to Interview & Generate Link
-                       </Button>
+                      <Button
+                        onClick={() => handleScheduleInterview(selectedCandidate.id)}
+                        disabled={isGeneratingLink}
+                        className="mb-2 bg-ink text-canvas hover:bg-ink/90 flex items-center gap-2"
+                      >
+                        {isGeneratingLink ? <Loader2 className="animate-spin" size={16} /> : <Link size={16} />}
+                        Move to Interview & Generate Link
+                      </Button>
                     )}
 
                     <div className="mt-2 text-right">
-                       <span className="text-[11px] font-bold text-muted uppercase tracking-wider block mb-1">Pipeline Stage</span>
-                       <select 
-                          value={selectedCandidate.status} 
-                          onChange={(e) => handleStatusChange(selectedCandidate.id, e.target.value)}
-                          disabled={selectedCandidate.status === 'Evaluating'}
-                          className="bg-canvas border border-ink text-ink text-[14px] font-bold rounded-lg px-4 py-2 focus:outline-none shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed appearance-none pr-8 relative"
-                        >
-                          {STATUS_OPTIONS.map(status => (
-                            <option key={status} value={status} disabled={status === 'Evaluating' && selectedCandidate.status !== 'Evaluating'}>{status}</option>
-                          ))}
-                        </select>
+                      <span className="text-[11px] font-bold text-muted uppercase tracking-wider block mb-1">Pipeline Stage</span>
+                      <select
+                        value={selectedCandidate.status}
+                        onChange={(e) => handleStatusChange(selectedCandidate.id, e.target.value)}
+                        disabled={selectedCandidate.status === 'Evaluating'}
+                        className="bg-canvas border border-ink text-ink text-[14px] font-bold rounded-lg px-4 py-2 focus:outline-none shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed appearance-none pr-8 relative"
+                      >
+                        {STATUS_OPTIONS.map(status => (
+                          <option key={status} value={status} disabled={status === 'Evaluating' && selectedCandidate.status !== 'Evaluating'}>{status}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>
@@ -294,7 +298,7 @@ export default function HRDashboard() {
                 {selectedCandidate.status === 'Interview' && (
                   <div className="mb-8 p-6 bg-surface-card border-2 border-hairline-strong rounded-2xl shadow-sm transition-all animate-in fade-in zoom-in duration-500">
                     <h3 className="text-[14px] font-bold text-ink uppercase tracking-wide mb-4 flex items-center gap-2">
-                      <Link size={18} className="text-[#10b981]"/>
+                      <Link size={18} className="text-[#10b981]" />
                       AI Interview Link Generated
                     </h3>
                     <p className="text-[13px] text-body mb-4 leading-relaxed">An automated email has been dispatched to <span className="font-bold text-ink">{selectedCandidate.email}</span> with this unique interview link. The AI agent is ready to conduct the interview.</p>
@@ -302,17 +306,17 @@ export default function HRDashboard() {
                       <div className="flex-1 bg-canvas border border-hairline rounded-lg px-4 py-3 text-[14px] font-mono text-ink truncate select-all shadow-inner">
                         {selectedCandidate.generated_link || "Link will appear here... please wait or refresh."}
                       </div>
-                      <Button 
-                        variant="outline" 
+                      <Button
+                        variant="outline"
                         onClick={() => {
-                           if(selectedCandidate.generated_link) {
-                               navigator.clipboard.writeText(selectedCandidate.generated_link);
-                               toast.success("Link Copied!");
-                           }
+                          if (selectedCandidate.generated_link) {
+                            navigator.clipboard.writeText(selectedCandidate.generated_link);
+                            toast.success("Link Copied!");
+                          }
                         }}
                         className="px-4 py-3 hover:shadow-md transition-all"
                       >
-                        <Copy size={16} className="mr-2"/> Copy Link
+                        <Copy size={16} className="mr-2" /> Copy Link
                       </Button>
                     </div>
                   </div>
@@ -325,7 +329,7 @@ export default function HRDashboard() {
                       <div className="flex items-center justify-center gap-2 relative group cursor-help mb-4">
                         <h3 className="font-sans font-medium text-ink text-[18px]">AI Evaluation in Progress</h3>
                         <Info size={18} className="text-muted group-hover:text-ink transition-colors" />
-                        
+
                         {/* Hover Tooltip Card */}
                         <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 hidden group-hover:block w-72 bg-ink text-canvas text-[13px] font-medium leading-relaxed p-4 rounded-xl shadow-xl z-50 text-left">
                           The agent is currently deeply analyzing the resume, extracting skills, and generating a tailored interview strategy...
@@ -364,9 +368,9 @@ export default function HRDashboard() {
                           <h4 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-3 text-ink">Matched Skills</h4>
                           <div className="flex flex-wrap gap-2">
                             {selectedCandidate.matching_skills?.length > 0 ? (
-                               selectedCandidate.matching_skills.map((skill, idx) => (
-                                 <span key={idx} className="bg-canvas border border-hairline text-[13px] font-medium px-2.5 py-1 rounded-md text-ink shadow-sm">{skill}</span>
-                               ))
+                              selectedCandidate.matching_skills.map((skill, idx) => (
+                                <span key={idx} className="bg-canvas border border-hairline text-[13px] font-medium px-2.5 py-1 rounded-md text-ink shadow-sm">{skill}</span>
+                              ))
                             ) : <span className="text-[14px] text-body">None identified</span>}
                           </div>
                         </section>
@@ -374,9 +378,9 @@ export default function HRDashboard() {
                           <h4 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-3 text-body">Missing Skills</h4>
                           <div className="flex flex-wrap gap-2">
                             {selectedCandidate.missing_skills?.length > 0 ? (
-                               selectedCandidate.missing_skills.map((skill, idx) => (
-                                 <span key={idx} className="bg-canvas-soft border border-hairline text-[13px] px-2.5 py-1 rounded-md text-muted">{skill}</span>
-                               ))
+                              selectedCandidate.missing_skills.map((skill, idx) => (
+                                <span key={idx} className="bg-canvas-soft border border-hairline text-[13px] px-2.5 py-1 rounded-md text-muted">{skill}</span>
+                              ))
                             ) : <span className="text-[14px] text-body">None identified</span>}
                           </div>
                         </section>
@@ -389,7 +393,7 @@ export default function HRDashboard() {
                           <div className="space-y-3">
                             {selectedCandidate.questions.map((q, i) => (
                               <div key={i} className="p-4 bg-surface-card border border-hairline rounded-xl text-[14px] text-ink shadow-sm leading-relaxed flex gap-3">
-                                <span className="font-bold text-ink/50 mt-0.5">Q{i + 1}</span> 
+                                <span className="font-bold text-ink/50 mt-0.5">Q{i + 1}</span>
                                 <span>{q}</span>
                               </div>
                             ))}
@@ -404,12 +408,12 @@ export default function HRDashboard() {
                             <div className="bg-canvas-soft border border-emerald-500/20 p-5 rounded-2xl shadow-sm">
                               <h4 className="text-[13px] font-bold text-emerald-600 uppercase tracking-[0.96px] mb-3 flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span> Link Generated!</h4>
                               <div className="flex flex-col gap-3 mt-2">
-                                 <input type="text" readOnly value={selectedCandidate.generated_link} className="w-full bg-canvas border border-hairline text-[14px] p-3 rounded-lg text-ink outline-none shadow-inner" />
-                                 <Button onClick={() => { navigator.clipboard.writeText(selectedCandidate.generated_link); toast.success('Copied to clipboard!') }} className="w-full py-3 bg-ink text-canvas hover:bg-gray-800 transition-colors rounded-lg font-bold">Copy Link to Clipboard</Button>
+                                <input type="text" readOnly value={selectedCandidate.generated_link} className="w-full bg-canvas border border-hairline text-[14px] p-3 rounded-lg text-ink outline-none shadow-inner" />
+                                <Button onClick={() => { navigator.clipboard.writeText(selectedCandidate.generated_link); toast.success('Copied to clipboard!') }} className="w-full py-3 bg-ink text-canvas hover:bg-gray-800 transition-colors rounded-lg font-bold">Copy Link to Clipboard</Button>
                               </div>
                             </div>
                           ) : (
-                            <Button 
+                            <Button
                               onClick={() => handleScheduleInterview(selectedCandidate.id)}
                               className="w-full py-4 text-[15px] bg-[#292524] text-white hover:bg-[#0c0a09] transition-all transform hover:scale-[1.01] shadow-lg rounded-xl font-bold flex items-center justify-center gap-2"
                             >

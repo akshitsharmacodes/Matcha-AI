@@ -1,4 +1,6 @@
 import json
+import logging
+logger = logging.getLogger(__name__)
 from django.conf import settings
 from django.core.mail import send_mail
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -80,3 +82,16 @@ def clerk_webhook_view(request):
                 print(f"Failed to send welcome email: {e}")
                 
     return Response({'message': 'Webhook received'}, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([])
+def beyond_presence_webhook_view(request):
+    try:
+        payload = request.data
+        logger.info(f"Received Beyond Presence Webhook: {json.dumps(payload)}")
+        # TODO: Save transcript to candidate record in DB
+        return Response({'message': 'Webhook received'}, status=status.HTTP_200_OK)
+    except Exception as e:
+        logger.error(f"Error processing Beyond Presence webhook: {e}")
+        return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

@@ -62,7 +62,7 @@ export default function ProfilePage() {
         {/* Peach Orb Atmospheric Background */}
         <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-peach)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none -translate-x-1/4 -translate-y-1/4 z-0"></div>
 
-        <div className="max-w-[1000px] mx-auto py-[64px] px-8 relative z-10">
+        <div className="w-full max-w-5xl mx-auto py-[64px] px-4 sm:px-6 lg:px-8 relative z-10">
           <h2 className="font-display text-[48px] font-light tracking-tight text-ink mb-12">Profile</h2>
           
           {/* PROFILE CARD */}
@@ -94,7 +94,7 @@ export default function ProfilePage() {
               </a>
             </Card>
           ) : (
-            <Card className="p-0 overflow-hidden bg-surface-card border-hairline">
+            <Card className="p-0 overflow-hidden bg-surface-card border-hairline animate-in slide-in-from-bottom-2 fade-in duration-500 fill-mode-both">
               <table className="w-full text-left font-sans">
                 <thead>
                   <tr className="bg-canvas-soft border-b border-hairline text-muted text-[12px] font-bold uppercase tracking-[0.96px]">
@@ -106,7 +106,7 @@ export default function ProfilePage() {
                 </thead>
                 <tbody>
                   {applications.map((app, index) => (
-                    <tr key={app.id} className={`${index !== applications.length - 1 ? 'border-b border-hairline-soft' : ''} hover:bg-canvas-soft transition-colors`}>
+                    <tr key={app.id} className={`${index !== applications.length - 1 ? 'border-b border-hairline-soft' : ''} hover:bg-canvas-soft/80 transition-colors duration-300`}>
                       <td className="px-6 py-4 font-medium text-ink text-[15px]">{app.role}</td>
                       <td className="px-6 py-4 text-body text-[14px]">
                         {app.applied_on ? new Date(app.applied_on).toLocaleDateString() : 'N/A'}

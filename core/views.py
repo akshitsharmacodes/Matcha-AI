@@ -1,3 +1,4 @@
+import os
 from rest_framework.decorators import api_view, parser_classes, authentication_classes, permission_classes
 from .authentication import ClerkJWTAuthentication
 from .permissions import IsHRAdmin
@@ -139,9 +140,9 @@ def upload_resume_view(request):
         status='Evaluating'         # Initial status while AI processes
     )
 
-    # Dispatch Python background thread instead of Celery
+    # Dispatch Celery background task
     from .tasks import process_resume_task
-    threading.Thread(target=process_resume_task, args=(candidate.id,)).start()
+    process_resume_task.delay(candidate.id)
 
     return Response({
         "message": "Resume uploaded successfully. AI analysis is running in the background.",
@@ -216,6 +217,7 @@ def get_candidates(request):
         formatted_data.append({
             "id": candidate.id,
             "name": candidate.candidate_name,
+            "email": candidate.email,
             "role": role_title,
             "score": score,
             "summary": summary,
@@ -484,15 +486,12 @@ def schedule_interview_view(request):
         interview_link = f"{frontend_url}/interview/{session.session_token}"
         
         if candidate.email:
-            threading.Thread(
-                target=send_interview_email_task,
-                kwargs={
-                    "candidate_email": candidate.email,
-                    "candidate_name": candidate.candidate_name,
-                    "interview_link": interview_link,
-                    "job_title": candidate.job_description.title if candidate.job_description else "the role"
-                }
-            ).start()
+            send_interview_email_task.delay(
+                candidate_email=candidate.email,
+                candidate_name=candidate.candidate_name,
+                interview_link=interview_link,
+                job_title=candidate.job_description.title if candidate.job_description else "the role"
+            )
         
         return Response({
             "message": "Interview scheduled successfully.",
@@ -505,6 +504,8 @@ def schedule_interview_view(request):
 import uuid
 from livekit.api import AccessToken, VideoGrants
 
+from django.core.exceptions import ValidationError
+
 @api_view(['GET'])
 def get_openai_ephemeral_token(request, token):
     """
@@ -512,8 +513,11 @@ def get_openai_ephemeral_token(request, token):
     The browser provides the Interview Session token, and we return the LiveKit url and token.
     """
     try:
+        # Strip any mistakenly appended query parameters from the path variable
+        clean_token = token.split('&')[0].split('?')[0]
+        
         # 1. Verify this is a valid interview session
-        session = InterviewSession.objects.get(session_token=token)
+        session = InterviewSession.objects.get(session_token=clean_token)
         
         if session.status == 'Completed':
             return Response({"error": "This interview has already been completed."}, status=status.HTTP_400_BAD_REQUEST)
@@ -528,5 +532,5 @@ def get_openai_ephemeral_token(request, token):
             "message": "Session validated successfully. Ready to load iframe."
         }, status=status.HTTP_200_OK)
             
-    except InterviewSession.DoesNotExist:
+    except (InterviewSession.DoesNotExist, ValidationError, ValueError):
         return Response({"error": "Invalid session token"}, status=status.HTTP_404_NOT_FOUND)

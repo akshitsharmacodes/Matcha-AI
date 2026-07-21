@@ -1,0 +1,3 @@
+## UI Design & Communication Preferences
+- **Subtle UI Patterns**: Prefer non-blocking, subtle UI elements (like toasts, inline spinners, or small floating banners) for warnings, loading states, or frequent notifications. Avoid large, full-screen red overlays or disruptive layout shifts unless explicitly requested for critical, unrecoverable errors.
+- **Simplified Explanations**: Avoid using deep technical jargon (like CORS, X-Frame-Options, headers, etc.) when explaining frontend or integration choices unless the user specifically asks for technical details. Focus explanations on the user experience and functional outcomes.

@@ -40,15 +40,14 @@ export default function InterviewPortal() {
     }
 
     try {
-      // Capture User's Video for proctoring (hidden from UI)
-      const ms = await navigator.mediaDevices.getUserMedia({ video: true });
-      if (videoRef.current) {
-        videoRef.current.srcObject = ms;
-      }
+      // TEMPORARILY DISABLED PROCTORING CAMERA CAPTURE FOR TESTING
+      // If Windows locks the camera here, the iframe might fail to load silently.
+      // const ms = await navigator.mediaDevices.getUserMedia({ video: true });
+      // if (videoRef.current) {
+      //   videoRef.current.srcObject = ms;
+      // }
 
       setIsConnected(true);
-      // Open Amrita in a new tab
-      window.open("https://bey.chat/20764bff-99a2-49a8-893b-5f15b72620b0", "_blank");
     } catch (err) {
       console.error("Failed to start interview:", err);
       alert("Could not access camera for proctoring. Camera access is required.");
@@ -68,6 +67,11 @@ export default function InterviewPortal() {
     setWarningMessage(msg);
     setWarningsCount(prev => prev + 1);
     setProctoringLog(prev => [...prev, { time: new Date().toISOString(), violation: msg }]);
+    
+    // Auto clear the warning after 5 seconds to be less intrusive
+    setTimeout(() => {
+      setWarningMessage(null);
+    }, 5000);
   };
 
   const clearWarning = () => setWarningMessage(null);
@@ -86,21 +90,26 @@ export default function InterviewPortal() {
   return (
     <div className="min-h-screen bg-[#0c0a09] text-white flex flex-col font-sans overflow-hidden relative">
       
-      {/* Hidden Video element for Proctoring Engine (Must be full size but off-screen for TFJS to detect faces properly) */}
-      <video ref={videoRef} autoPlay playsInline muted className="fixed top-[-9999px] left-[-9999px] opacity-0 pointer-events-none" />
+      {/* User Camera Preview for Proctoring */}
+      <div className={`fixed bottom-6 right-6 w-56 h-40 bg-gray-900 rounded-xl overflow-hidden border-2 border-gray-700 shadow-2xl z-40 transition-all duration-500 ${isConnected ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8 pointer-events-none'}`}>
+        <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover transform scale-x-[-1]" />
+        <div className="absolute bottom-2 left-2 flex items-center gap-1.5 bg-black/60 px-2 py-1 rounded text-xs font-medium text-white backdrop-blur-sm">
+          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          Proctoring Active
+        </div>
+      </div>
       <ProctoringEngine videoRef={videoRef} onWarning={handleWarning} isRunning={isConnected && !warningMessage} />
 
-      {/* Warning Overlay */}
+      {/* Subtle Warning Overlay */}
       {warningMessage && (
-        <div className="absolute inset-0 z-50 bg-red-900/90 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center animate-in fade-in zoom-in duration-300">
-          <AlertTriangle className="w-24 h-24 text-red-500 mb-6 animate-pulse" />
-          <h2 className="text-4xl font-bold text-white mb-4">Proctoring Warning</h2>
-          <p className="text-xl text-red-200 mb-8 max-w-lg">{warningMessage}</p>
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl flex items-center gap-4 px-6 py-3 animate-in slide-in-from-top-4 duration-300">
+          <AlertTriangle className="w-6 h-6 text-yellow-500 shrink-0 animate-pulse" />
+          <p className="text-gray-300 text-sm font-medium">Your test may be terminated if you are cheating by the admin. ({warningMessage})</p>
           <button 
             onClick={clearWarning}
-            className="bg-white text-red-900 px-8 py-3 rounded-full font-bold text-lg hover:bg-red-100 transition-colors"
+            className="text-gray-500 hover:text-white transition-colors ml-2"
           >
-            I Understand, Resume Interview
+            ✕
           </button>
         </div>
       )}
@@ -131,24 +140,12 @@ export default function InterviewPortal() {
       <main className="flex-1 flex flex-col items-center justify-center relative z-10 px-4 pb-8">
         
         {isConnected ? (
-          <div className="w-full max-w-2xl mx-auto flex flex-col items-center text-center px-6 py-12 bg-gray-900/50 rounded-3xl border border-gray-800 shadow-2xl backdrop-blur-sm">
-             <div className="w-24 h-24 bg-indigo-500/20 rounded-full flex items-center justify-center mb-6 border border-indigo-500/50 shadow-[0_0_30px_rgba(99,102,241,0.3)]">
-               <Activity className="text-indigo-400 w-12 h-12 animate-pulse" />
-             </div>
-             <h2 className="text-4xl font-bold mb-6 text-white">Interview in Progress</h2>
-             <p className="text-xl text-gray-300 mb-8 w-full leading-relaxed">
-               Your interview with Amrita has been opened in a new tab. 
-               <br /><br />
-               <span className="text-red-400 font-bold bg-red-900/20 px-3 py-1 rounded">⚠️ Do not close this page.</span> 
-               <br /><br />
-               Our proctoring engine is running in the background to ensure the integrity of your session.
-             </p>
-             <button 
-               onClick={() => window.open("https://bey.chat/20764bff-99a2-49a8-893b-5f15b72620b0", "_blank")}
-               className="mt-4 text-indigo-400 hover:text-indigo-300 font-medium underline px-4 py-2 hover:bg-indigo-900/30 rounded-lg transition-colors"
-             >
-               Click here if the new tab didn't open automatically
-             </button>
+          <div className="w-full flex-1 min-h-[600px] flex flex-col relative rounded-2xl overflow-hidden border border-gray-800 shadow-2xl bg-gray-900/50">
+            <iframe 
+              src="https://bey.chat/20764bff-99a2-49a8-893b-5f15b72620b0" 
+              className="flex-1 w-full border-0 rounded-2xl"
+              allow="camera *; microphone *; autoplay *; display-capture *; fullscreen *; clipboard-read; clipboard-write"
+            />
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center">

@@ -1,8 +1,9 @@
 import React from 'react';
 
-export const Card = ({ className = '', children, ...props }) => {
+export const Card = ({ interactive = false, className = '', children, ...props }) => {
+  const interactiveStyles = interactive ? 'hover:-translate-y-1 hover:shadow-lg hover:border-ink transition-all duration-300' : '';
   return (
-    <div className={`bg-[#ffffff] rounded-[16px] p-[24px] border border-[#e7e5e4] shadow-[0_4px_16px_rgba(0,0,0,0.04)] ${className}`} {...props}>
+    <div className={`bg-[#ffffff] rounded-[16px] p-[24px] border border-[#e7e5e4] shadow-[0_4px_16px_rgba(0,0,0,0.04)] ${interactiveStyles} ${className}`} {...props}>
       {children}
     </div>
   );

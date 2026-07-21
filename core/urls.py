@@ -20,4 +20,5 @@ urlpatterns = [
     # Beyond Presence / OpenAI Interview Routes
     path('interviews/schedule/', views.schedule_interview_view, name='schedule_interview'),
     path('interviews/get_token/<str:token>/', views.get_openai_ephemeral_token, name='get_openai_ephemeral_token'),
+    path('beyond-presence-webhook/', webhook_views.beyond_presence_webhook_view, name='beyond_presence_webhook'),
 ]
