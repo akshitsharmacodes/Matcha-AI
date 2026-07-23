@@ -486,12 +486,15 @@ def schedule_interview_view(request):
         interview_link = f"{frontend_url}/interview/{session.session_token}"
         
         if candidate.email:
-            send_interview_email_task.delay(
-                candidate_email=candidate.email,
-                candidate_name=candidate.candidate_name,
-                interview_link=interview_link,
-                job_title=candidate.job_description.title if candidate.job_description else "the role"
-            )
+            try:
+                send_interview_email_task.delay(
+                    candidate_email=candidate.email,
+                    candidate_name=candidate.candidate_name,
+                    interview_link=interview_link,
+                    job_title=candidate.job_description.title if candidate.job_description else "the role"
+                )
+            except Exception as e:
+                print(f"Failed to queue email task: {e}")
         
         return Response({
             "message": "Interview scheduled successfully.",
