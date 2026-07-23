@@ -113,8 +113,11 @@ def beyond_presence_webhook_view(request):
                 session.status = 'Completed'
                 session.save()
                 
-                grade_interview_task.delay(session.id)
-                logger.info(f"Triggered grading task for session {session.id}")
+                try:
+                    grade_interview_task.delay(session.id)
+                    logger.info(f"Triggered grading task for session {session.id}")
+                except Exception as task_err:
+                    logger.error(f"Failed to trigger Celery task (Redis down?): {task_err}")
             except InterviewSession.DoesNotExist:
                 logger.error(f"InterviewSession not found for token {candidate_token}")
         else:
