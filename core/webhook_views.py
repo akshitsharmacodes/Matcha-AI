@@ -90,8 +90,37 @@ def beyond_presence_webhook_view(request):
     try:
         payload = request.data
         logger.info(f"Received Beyond Presence Webhook: {json.dumps(payload)}")
-        # TODO: Save transcript to candidate record in DB
-        return Response({'message': 'Webhook received'}, status=status.HTTP_200_OK)
+        
+        candidate_token = payload.get('metadata', {}).get('candidate_token') or payload.get('candidate_token')
+        
+        if not candidate_token:
+            session_url = payload.get('session_url', '')
+            if 'candidate_token=' in session_url:
+                candidate_token = session_url.split('candidate_token=')[1].split('&')[0]
+
+        transcript = payload.get('transcript') or payload.get('chat_history')
+        if isinstance(transcript, list):
+            transcript = json.dumps(transcript)
+        elif not transcript:
+            transcript = "No transcript provided by webhook."
+            
+        if candidate_token:
+            from .models import InterviewSession
+            from .tasks import grade_interview_task
+            try:
+                session = InterviewSession.objects.get(session_token=candidate_token)
+                session.transcript = str(transcript)
+                session.status = 'Completed'
+                session.save()
+                
+                grade_interview_task.delay(session.id)
+                logger.info(f"Triggered grading task for session {session.id}")
+            except InterviewSession.DoesNotExist:
+                logger.error(f"InterviewSession not found for token {candidate_token}")
+        else:
+            logger.warning("No candidate_token found in Beyond Presence webhook payload")
+            
+        return Response({'message': 'Webhook processed'}, status=status.HTTP_200_OK)
     except Exception as e:
         logger.error(f"Error processing Beyond Presence webhook: {e}")
         return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

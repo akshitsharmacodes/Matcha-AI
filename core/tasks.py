@@ -1,6 +1,6 @@
 from django.core.mail import send_mail
 from celery import shared_task
-from .models import Candidate, EvaluationReport, UserProfile
+from .models import Candidate, EvaluationReport, UserProfile, InterviewSession
 from .agents import matcha_agent_app
 
 @shared_task
@@ -219,3 +219,57 @@ def send_interview_email_task(candidate_email, candidate_name, interview_link, j
     except Exception as e:
         print(f"Error sending interview email: {str(e)}", flush=True)
         return f"Failed to send email to {candidate_email}: {str(e)}"
+
+@shared_task
+def grade_interview_task(session_id):
+    print(f"DEBUG: Starting grading for InterviewSession {session_id}", flush=True)
+    try:
+        session = InterviewSession.objects.select_related('candidate', 'candidate__job_description').get(id=session_id)
+        candidate = session.candidate
+        jd = candidate.job_description
+        
+        if not session.transcript:
+            print(f"DEBUG: No transcript found for session {session_id}", flush=True)
+            return "No transcript to grade."
+            
+        from .agents import get_llm
+        from langchain_core.prompts import ChatPromptTemplate
+        
+        llm = get_llm(temperature=0.2)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "You are an expert technical interviewer. Evaluate the candidate's interview transcript against the job description. Provide a final score out of 100, and a detailed feedback summary. The output should be JSON formatted with keys 'score' (int) and 'feedback' (str)."),
+            ("user", "Job Description:\n{jd}\n\nInterview Transcript:\n{transcript}\n\nEvaluate now:")
+        ])
+        
+        chain = prompt | llm
+        
+        response = chain.invoke({
+            "jd": jd.raw_text if jd else "General Tech Role",
+            "transcript": session.transcript
+        })
+        
+        import json
+        try:
+            content = response.content.replace("```json", "").replace("```", "").strip()
+            result = json.loads(content)
+            score = int(result.get("score", 0))
+            feedback = result.get("feedback", "No feedback provided.")
+        except Exception as e:
+            print(f"Error parsing LLM response: {e}", flush=True)
+            score = 0
+            feedback = response.content
+            
+        session.interview_score = score
+        session.save()
+        
+        # Also update evaluation report if it exists
+        report = EvaluationReport.objects.filter(candidate=candidate).first()
+        if report:
+            report.final_feedback = f"{report.final_feedback}\n\n--- AI Interview Feedback ---\n{feedback}" if report.final_feedback else feedback
+            report.save()
+            
+        print(f"DEBUG: Graded session {session_id} - Score {score}", flush=True)
+        return f"Graded session {session_id} with score {score}"
+    except Exception as e:
+        print(f"Error in grade_interview_task: {str(e)}", flush=True)
+        return f"Failed to grade session {session_id}: {str(e)}"

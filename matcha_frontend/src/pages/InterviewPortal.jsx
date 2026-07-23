@@ -142,7 +142,7 @@ export default function InterviewPortal() {
         {isConnected ? (
           <div className="w-full flex-1 min-h-[600px] flex flex-col relative rounded-2xl overflow-hidden border border-gray-800 shadow-2xl bg-gray-900/50">
             <iframe 
-              src="https://bey.chat/20764bff-99a2-49a8-893b-5f15b72620b0" 
+              src={`https://bey.chat/20764bff-99a2-49a8-893b-5f15b72620b0?candidate_token=${sessionData?.session_token || token}`} 
               className="flex-1 w-full border-0 rounded-2xl"
               allow="camera *; microphone *; autoplay *; display-capture *; fullscreen *; clipboard-read; clipboard-write"
             />
