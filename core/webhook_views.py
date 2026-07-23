@@ -69,7 +69,7 @@ def clerk_webhook_view(request):
                     <div style="color: #27272a; font-size: 15px; line-height: 1.6;">
                       <p style="margin-bottom: 20px;">Hi <strong>{first_name}</strong>,</p>
                       <p style="margin-bottom: 24px;">We are thrilled to have you onboard. Explore our AI-powered recruitment platform and discover roles perfectly tailored to your skills.</p>
-                      <a href="http://localhost:5173/careers" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">View Open Roles</a>
+                      <a href="https://matcha-ai-five.vercel.app/careers" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">View Open Roles</a>
                     </div>
                     <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 32px 0;">
                     <p style="color: #71717a; font-size: 13px; margin: 0;">Best regards,<br>The Matcha Team</p>

@@ -102,7 +102,7 @@ def process_resume_task(candidate_id):
                         <p style="color: #71717a; font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Match Score:</p>
                         <p style="color: #09090b; font-size: 24px; font-weight: 700; margin: 0;">{report.skill_match_score}</p>
                       </div>
-                      <a href="http://localhost:5173/hr" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Open Command Center</a>
+                      <a href="https://matcha-ai-five.vercel.app/hr" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Open Command Center</a>
                     </div>
                   </div>
                 </div>
@@ -159,7 +159,7 @@ def process_resume_task(candidate_id):
                         <p style="color: #71717a; font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Match Score:</p>
                         <p style="color: #09090b; font-size: 24px; font-weight: 700; margin: 0;">{report.skill_match_score}</p>
                       </div>
-                      <a href="http://localhost:5173/hr" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Open Command Center</a>
+                      <a href="https://matcha-ai-five.vercel.app/hr" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Open Command Center</a>
                     </div>
                   </div>
                 </div>

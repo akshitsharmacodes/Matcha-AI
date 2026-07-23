@@ -482,7 +482,7 @@ def schedule_interview_view(request):
         import os
         from .tasks import send_interview_email_task
         
-        frontend_url = os.environ.get('FRONTEND_URL', 'http://localhost:5173')
+        frontend_url = os.environ.get('FRONTEND_URL', 'https://matcha-ai-five.vercel.app')
         interview_link = f"{frontend_url}/interview/{session.session_token}"
         
         if candidate.email:
