@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
+import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
 import UploadJDModal from '../components/UploadJDModal';
@@ -87,7 +88,8 @@ export default function HRDashboard() {
   const [error, setError] = useState(null);
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeId, setActiveId] = useState(null);
+  const [activeTab, setActiveTab] = useState('All');
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
   const { getToken, isLoaded } = useAuth();
   const navigate = useNavigate();
 
@@ -95,18 +97,16 @@ export default function HRDashboard() {
     try {
       if (showLoadingIndicator) setIsLoading(true);
       const token = await getToken();
-      if (!token) return; // Wait until token exists
-      const response = await axios.get('http://127.0.0.1:8000/api/get-candidates/', {
+      if (!token) return;
+      const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/get-candidates/`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = Array.isArray(response.data) ? response.data : response.data.candidates || [];
-      // Assign default status if missing
       const processedData = data.map(c => ({ ...c, status: c.status || 'Applied' }));
       setCandidates(processedData);
       setError(null);
     } catch (err) {
       console.error("Failed to fetch candidates:", err);
-      // Remove the redirect to /candidate so we can see what the actual error is!
       if (err.response && err.response.data && err.response.data.detail) {
         setError(`Access Denied: ${err.response.data.detail}`);
       } else {
@@ -135,45 +135,23 @@ export default function HRDashboard() {
     };
   }, [candidates]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-
-  const handleDragStart = (event) => {
-    setActiveId(event.active.id);
-  };
-
-  const handleDragEnd = async (event) => {
-    const { active, over } = event;
-    setActiveId(null);
-
-    if (!over) return;
-
-    const candidateId = parseInt(active.id);
-
-    // Check if over is a column or another card
-    let newStatus = over.id;
-    // If it's a card, over.data.current.sortable.containerId will contain the column id
-    if (over.data?.current?.sortable?.containerId) {
-      newStatus = over.data.current.sortable.containerId;
-    }
-
-    // Ensure the newStatus is a valid column ID
-    if (!COLUMNS.find(c => c.id === newStatus)) {
+  const handleStatusChange = async (candidateId, newStatus) => {
+    if (newStatus === 'Evaluating') {
+      setError("Candidates cannot be moved back to the Evaluating stage.");
       return;
     }
 
     const candidate = candidates.find(c => c.id === candidateId);
     if (!candidate || candidate.status === newStatus) return;
 
-    // Optimistic UI update
     setCandidates(prev => prev.map(c => c.id === candidateId ? { ...c, status: newStatus } : c));
+    if (selectedCandidate?.id === candidateId) {
+      setSelectedCandidate(prev => ({ ...prev, status: newStatus }));
+    }
 
-    // Persist to backend
     try {
       const token = await getToken();
-      await axios.post('http://127.0.0.1:8000/api/update-candidate-status/', {
+      await axios.post(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/update-candidate-status/`, {
         candidate_id: candidateId,
         status: newStatus
       }, {
@@ -182,19 +160,48 @@ export default function HRDashboard() {
     } catch (err) {
       console.error("Failed to update status:", err);
       setError("Failed to save candidate status change.");
-      fetchCandidates(); // Revert on failure
+      fetchCandidates(false);
     }
   };
 
-  const handleDeleteCandidate = async (candidateId) => {
+  const handleScheduleInterview = async (candidateId) => {
+    try {
+      setIsGeneratingLink(true);
+      toast.loading("Generating link and sending email...", { id: 'schedule-toast' });
+      const token = await getToken();
+      const response = await axios.post(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/interviews/schedule/`, {
+        candidate_id: candidateId
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success("Link Generated & Email Sent!", { id: 'schedule-toast' });
+
+      if (selectedCandidate && selectedCandidate.id === candidateId) {
+        setSelectedCandidate({
+          ...selectedCandidate,
+          status: 'Interview',
+          generated_link: response.data.interview_link
+        });
+      }
+      setCandidates(prev => prev.map(c => c.id === candidateId ? { ...c, status: 'Interview', generated_link: response.data.interview_link } : c));
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to schedule interview. Ensure backend is running.", { id: 'schedule-toast' });
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  };
+
+  const handleDeleteCandidate = async (candidateId, e) => {
+    if (e) e.stopPropagation();
     if (window.confirm("Are you sure you want to delete this candidate?")) {
       try {
         const token = await getToken();
-        await axios.delete(`http://127.0.0.1:8000/api/delete-candidate/${candidateId}/`, {
+        await axios.delete(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/delete-candidate/${candidateId}/`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setCandidates(prev => prev.filter(c => c.id !== candidateId));
-        setSelectedCandidate(null);
+        if (selectedCandidate?.id === candidateId) setSelectedCandidate(null);
       } catch (err) {
         console.error("Failed to delete candidate:", err);
         setError("Failed to delete candidate.");
@@ -202,8 +209,9 @@ export default function HRDashboard() {
     }
   };
 
-  const getCandidatesByStatus = (status) => candidates.filter(c => c.status === status);
-  const activeCandidate = activeId ? candidates.find(c => c.id.toString() === activeId.toString()) : null;
+  const filteredCandidates = activeTab === 'All'
+    ? candidates
+    : candidates.filter(c => c.status === activeTab);
 
   return (
     <DashboardLayout>
@@ -310,19 +318,47 @@ export default function HRDashboard() {
                     <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedCandidate.status === 'Evaluating' ? 'bg-slate-200 text-slate-400' : 'bg-green-500 text-white'}`}>
                       {selectedCandidate.status === 'Evaluating' ? <CheckCircle2 size={14} /> : <CheckCircle2 size={14} />}
                     </div>
-                    <span className={`text-xs mt-1 ${selectedCandidate.status === 'Evaluating' ? 'text-slate-400' : 'text-slate-500'}`}>Shortlisted</span>
-                  </div>
-                  <div className="w-12 h-0.5 bg-slate-200 -mt-4"></div>
-                  <div className="flex flex-col items-center">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedCandidate.status === 'Rejected' ? 'bg-red-500 text-white' : ['Evaluating', 'Shortlisted'].includes(selectedCandidate.status) ? 'bg-slate-200 text-slate-400' : 'bg-green-500 text-white'}`}>
-                      {selectedCandidate.status === 'Rejected' ? <X size={14} /> : <CheckCircle2 size={14} />}
+                    <p className="text-[12px] text-muted mb-0.5 truncate">{candidate.email}</p>
+                    <p className="text-[13px] text-body line-clamp-1 mb-3 font-medium">{candidate.role}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-ink/70 uppercase tracking-wider bg-canvas border border-hairline px-2 py-0.5 rounded-md">
+                        {candidate.status}
+                      </span>
+                      <button
+                        onClick={(e) => handleDeleteCandidate(candidate.id, e)}
+                        className="text-muted hover:text-red-500 transition-colors p-1.5 rounded-md hover:bg-red-500/10"
+                        title="Delete Candidate"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
-                    <span className={`text-xs mt-1 ${selectedCandidate.status === 'Rejected' ? 'text-red-500' : 'text-slate-500'}`}>
-                      {selectedCandidate.status === 'Rejected' ? 'Rejected' : ['Evaluating', 'Shortlisted'].includes(selectedCandidate.status) ? 'Pending' : 'Interview'}
-                    </span>
                   </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Candidate Detail Profile */}
+          <div className="w-full md:col-span-7 lg:col-span-8 xl:col-span-9 flex flex-col h-auto md:h-[calc(100vh-80px)] md:overflow-y-auto custom-scrollbar bg-canvas-soft/30">
+            {!selectedCandidate ? (
+              <div className="w-full h-full flex flex-col items-center justify-center text-muted">
+                <div className="w-24 h-24 bg-canvas border border-hairline rounded-full flex items-center justify-center mb-6 shadow-sm">
+                  <FileText className="w-10 h-10 text-muted/50" />
                 </div>
+                <h3 className="font-display text-[24px] text-ink mb-2">Select a Candidate</h3>
+                <p className="font-sans text-[14px]">Click on a candidate card from the left panel to view their detailed profile.</p>
               </div>
+            ) : (
+              <div className="max-w-[800px] w-full mx-auto px-10 py-10 pb-24">
+                {/* Profile Header */}
+                <div className="flex justify-between items-start mb-8 pb-6 border-b border-hairline">
+                  <div>
+                    <h2 className="font-display text-[36px] text-ink break-words line-clamp-2 leading-tight mb-1">{selectedCandidate.name}</h2>
+                    <p className="font-sans text-[15px] text-muted mb-2 flex items-center gap-2">
+                      <a href={`mailto:${selectedCandidate.email}`} className="hover:text-ink transition-colors underline decoration-hairline underline-offset-4">{selectedCandidate.email}</a>
+                    </p>
+                    <p className="font-sans text-[16px] text-body font-medium bg-canvas-soft border border-hairline inline-block px-3 py-1 rounded-lg shadow-sm">{selectedCandidate.role}</p>
+                  </div>
 
               {selectedCandidate.status === 'Evaluating' ? (
                 <div className="py-12 flex flex-col items-center justify-center bg-slate-50 rounded-2xl border border-slate-100 mb-6">
@@ -354,13 +390,97 @@ export default function HRDashboard() {
                         <div key={i} className="mb-3 p-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 shadow-soft">Q{i + 1}. {q}</div>
                       ))}
                     </div>
+                  ) : (
+                    <>
+                      {/* AI Summary */}
+                      <section>
+                        <h3 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-3 flex items-center gap-2"><CheckCircle2 size={16} className="text-ink" /> AI Screening Summary</h3>
+                        <div className="bg-surface-card border border-hairline p-6 rounded-2xl shadow-sm text-ink leading-relaxed text-[15px]">
+                          {selectedCandidate.summary}
+                        </div>
+                      </section>
+
+                      {/* HR Feedback */}
+                      {selectedCandidate.feedback && (
+                        <section>
+                          <h3 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-3">HR Feedback Synthesis</h3>
+                          <div className="bg-canvas border-l-4 border-l-ink border border-hairline p-5 rounded-2xl shadow-sm text-ink leading-relaxed text-[15px] font-medium">
+                            {selectedCandidate.feedback}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Skills Layout */}
+                      <div className="grid grid-cols-2 gap-6">
+                        <section className="bg-surface-card border border-hairline p-5 rounded-2xl shadow-sm">
+                          <h4 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-3 text-ink">Matched Skills</h4>
+                          <div className="flex flex-wrap gap-2">
+                            {selectedCandidate.matching_skills?.length > 0 ? (
+                              selectedCandidate.matching_skills.map((skill, idx) => (
+                                <span key={idx} className="bg-canvas border border-hairline text-[13px] font-medium px-2.5 py-1 rounded-md text-ink shadow-sm">{skill}</span>
+                              ))
+                            ) : <span className="text-[14px] text-body">None identified</span>}
+                          </div>
+                        </section>
+                        <section className="bg-surface-card border border-hairline p-5 rounded-2xl shadow-sm">
+                          <h4 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-3 text-body">Missing Skills</h4>
+                          <div className="flex flex-wrap gap-2">
+                            {selectedCandidate.missing_skills?.length > 0 ? (
+                              selectedCandidate.missing_skills.map((skill, idx) => (
+                                <span key={idx} className="bg-canvas-soft border border-hairline text-[13px] px-2.5 py-1 rounded-md text-muted">{skill}</span>
+                              ))
+                            ) : <span className="text-[14px] text-body">None identified</span>}
+                          </div>
+                        </section>
+                      </div>
+
+                      {/* Recommended Questions */}
+                      {selectedCandidate.questions?.length > 0 && (
+                        <section>
+                          <h3 className="text-[12px] font-bold text-muted uppercase tracking-[0.96px] mb-4">Recommended Interview Questions</h3>
+                          <div className="space-y-3">
+                            {selectedCandidate.questions.map((q, i) => (
+                              <div key={i} className="p-4 bg-surface-card border border-hairline rounded-xl text-[14px] text-ink shadow-sm leading-relaxed flex gap-3">
+                                <span className="font-bold text-ink/50 mt-0.5">Q{i + 1}</span>
+                                <span>{q}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Scheduling Action */}
+                      {selectedCandidate.status === 'Interview' && (
+                        <section className="pt-6 mt-6 border-t border-hairline">
+                          {selectedCandidate.generated_link ? (
+                            <div className="bg-canvas-soft border border-emerald-500/20 p-5 rounded-2xl shadow-sm">
+                              <h4 className="text-[13px] font-bold text-emerald-600 uppercase tracking-[0.96px] mb-3 flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span> Link Generated!</h4>
+                              <div className="flex flex-col gap-3 mt-2">
+                                <input type="text" readOnly value={selectedCandidate.generated_link} className="w-full bg-canvas border border-hairline text-[14px] p-3 rounded-lg text-ink outline-none shadow-inner" />
+                                <Button onClick={() => { navigator.clipboard.writeText(selectedCandidate.generated_link); toast.success('Copied to clipboard!') }} className="w-full py-3 bg-ink text-canvas hover:bg-gray-800 transition-colors rounded-lg font-bold">Copy Link to Clipboard</Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <Button
+                              onClick={() => handleScheduleInterview(selectedCandidate.id)}
+                              className="w-full py-4 text-[15px] bg-[#292524] text-white hover:bg-[#0c0a09] transition-all transform hover:scale-[1.01] shadow-lg rounded-xl font-bold flex items-center justify-center gap-2"
+                            >
+                              Generate AI Interview Link
+                            </Button>
+                          )}
+                        </section>
+                      )}
+                    </>
                   )}
-                </>
-              )}
-            </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
-      )}
+      </div>
+
+      {/* MODALS */}
+      <UploadJDModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onRefresh={fetchCandidates} />
     </DashboardLayout>
   );
 }

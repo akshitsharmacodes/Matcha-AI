@@ -3,7 +3,6 @@ import { useUser, UserButton } from '@clerk/clerk-react';
 import { NavLink } from 'react-router-dom';
 import { LayoutDashboard, Briefcase } from 'lucide-react';
 
-// This is your master layout shell
 export default function DashboardLayout({ children }) {
   const { user } = useUser();
 

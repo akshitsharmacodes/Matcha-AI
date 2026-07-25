@@ -91,7 +91,6 @@ export default function ProfilePage() {
   const [showRevokeModal, setShowRevokeModal] = useState(false);
   const { getToken } = useAuth();
 
-  // We assume the user's role is stored in backend, but we'll fetch apps based on email
   useEffect(() => {
     if (user?.primaryEmailAddress?.emailAddress) {
       const fetchApps = async () => {
@@ -442,11 +441,11 @@ export default function ProfilePage() {
               >
                 <Trash2 size={15} />
                 Yes, Revoke
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
-    </>
+    </DashboardLayout>
   );
 }

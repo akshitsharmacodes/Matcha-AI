@@ -1,11 +1,61 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Briefcase, MapPin, Clock, ChevronDown, ChevronUp, FileText, ChevronRight, Edit2, X } from 'lucide-react';
 import { useUser, useClerk, useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
+import { TopNav } from '../components/TopNav';
+import { Footer } from '../components/Footer';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { TextInput } from '../components/ui/TextInput';
+
+/* ------------------------------------------------------------------ */
+/*  useInView — lightweight intersection observer for scroll reveals  */
+/* ------------------------------------------------------------------ */
+function useInView(options = {}) {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          observer.unobserve(el);
+        }
+      },
+      { threshold: 0.12, ...options }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return [ref, inView];
+}
+
+/* ------------------------------------------------------------------ */
+/*  Animated Job Card Wrapper                                         */
+/* ------------------------------------------------------------------ */
+function AnimatedJobCard({ children, delay = 0 }) {
+  const [ref, inView] = useInView();
+  return (
+    <div
+      ref={ref}
+      className={`transition-all duration-700 ease-out fill-mode-both ${
+        inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+      }`}
+      style={{ transitionDelay: `${delay}ms` }}
+    >
+      {children}
+    </div>
+  );
+}
 
 export default function CareersPage() {
   const [availableJobs, setAvailableJobs] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [expandedJobId, setExpandedJobId] = useState(null);
   const [editingJob, setEditingJob] = useState(null);
   const [editTitle, setEditTitle] = useState('');
@@ -20,7 +70,7 @@ export default function CareersPage() {
   useEffect(() => {
     const fetchJobs = async () => {
       try {
-        const response = await axios.get('http://127.0.0.1:8000/api/get-jds/');
+        const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/get-jds/`);
         setAvailableJobs(response.data);
       } catch (err) {
         console.error("Failed to fetch jobs:", err);
@@ -39,7 +89,7 @@ export default function CareersPage() {
     if (window.confirm("Are you sure you want to delete this Job Description and all its candidates?")) {
       try {
         const token = await getToken();
-        await axios.delete(`http://127.0.0.1:8000/api/delete-jd/${jobId}/`, {
+        await axios.delete(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/delete-jd/${jobId}/`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         setAvailableJobs(prev => prev.filter(j => j.id !== jobId));
@@ -80,7 +130,6 @@ export default function CareersPage() {
   };
 
   const handleApply = (jobId) => {
-    // Save intended job to localStorage for after-login redirect
     localStorage.setItem('intended_job_id', jobId);
 
     if (isSignedIn) {
@@ -89,6 +138,11 @@ export default function CareersPage() {
       openSignIn({ afterSignInUrl: '/candidate', afterSignUpUrl: '/candidate' });
     }
   };
+
+  const filteredJobs = availableJobs.filter(job => 
+    job.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (job.raw_text && job.raw_text.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
@@ -133,7 +187,7 @@ export default function CareersPage() {
               <p className="text-lg">No open positions available at the moment.</p>
             </div>
           ) : (
-            availableJobs.map((job, index) => {
+            filteredJobs.map((job, index) => {
               const isExpanded = expandedJobId === job.id;
               const visualId = availableJobs.length - index; // Re-sequences perfectly based on array length
 
@@ -150,13 +204,13 @@ export default function CareersPage() {
                           <>
                             <button
                               onClick={(e) => handleEditClick(job, e)}
-                              className="text-xs bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg border border-blue-100 hover:bg-blue-600 hover:text-white transition-colors font-bold mr-2 flex items-center gap-1"
+                              className="text-[13px] font-medium text-muted hover:text-ink transition-colors flex items-center gap-1 bg-canvas-soft px-3 py-1 rounded-pill"
                             >
                               <Edit2 size={14} /> Edit
                             </button>
                             <button
                               onClick={(e) => handleDelete(job.id, e)}
-                              className="text-xs bg-red-50 text-red-600 px-3 py-1.5 rounded-lg border border-red-100 hover:bg-red-600 hover:text-white transition-colors font-bold mr-2"
+                              className="text-[13px] font-medium text-red-600 hover:text-red-700 transition-colors bg-red-50 px-3 py-1 rounded-pill"
                             >
                               Delete
                             </button>
@@ -175,8 +229,8 @@ export default function CareersPage() {
                       <span className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200">
                         <MapPin size={16} className="text-slate-400"/> Remote / Hybrid
                       </span>
-                      <span className="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg border border-blue-100">
-                        <Clock size={16} className="text-blue-500"/> Full-time
+                      <span className="flex items-center gap-1.5">
+                        <Clock size={16} className="text-muted-soft"/> Full-time
                       </span>
                     </div>
                   </div>
@@ -191,23 +245,26 @@ export default function CareersPage() {
                         {job.raw_text ? (
                           <p>{job.raw_text}</p>
                         ) : (
-                          <p className="text-slate-400 italic">Job description details are currently unavailable.</p>
+                          <p className="text-muted-soft italic text-[15px]">Job description details are currently unavailable.</p>
                         )}
                       </div>
                       <button
                         onClick={() => handleApply(job.id)}
                         className="btn-primary btn-md w-full mt-6"
                       >
-                        Apply for this Role <ChevronRight size={18} />
-                      </button>
+                        Apply for this Role
+                      </Button>
                     </div>
                   )}
-                </div>
+                  </Card>
+                </AnimatedJobCard>
               );
             })
           )}
         </div>
       </main>
+
+      <Footer />
 
       {/* Edit JD Modal */}
       {editingJob && (
@@ -241,7 +298,7 @@ export default function CareersPage() {
                   value={editRawText}
                   onChange={(e) => setEditRawText(e.target.value)}
                 />
-                <p className="text-xs text-slate-500 mt-2">
+                <p className="text-[13px] text-muted mt-2">
                   Saving this will automatically re-train the AI agent with the new description. Existing evaluations will not be re-scored.
                 </p>
               </div>
@@ -249,6 +306,7 @@ export default function CareersPage() {
               <div className="flex gap-4 w-full mt-4">
                 <button
                   type="button"
+                  variant="outline"
                   onClick={() => setEditingJob(null)}
                   className="btn-secondary btn-md flex-1"
                 >
@@ -265,9 +323,10 @@ export default function CareersPage() {
                 </button>
               </div>
             </form>
-          </div>
+          </Card>
         </div>
       )}
+      </div>
     </div>
   );
 }

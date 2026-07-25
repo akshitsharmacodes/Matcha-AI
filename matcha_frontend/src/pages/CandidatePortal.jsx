@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Briefcase, MapPin, Clock, UploadCloud, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, FileText, AlertCircle } from 'lucide-react';
+import { Briefcase, MapPin, Clock, UploadCloud, CheckCircle2, ChevronRight, ChevronDown, ChevronUp, FileText, AlertCircle, X } from 'lucide-react';
 import { useUser, UserButton } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
+import { TopNav } from '../components/TopNav';
+import { Footer } from '../components/Footer';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
 
 export default function CandidatePortal() {
   const { user } = useUser();
   const navigate = useNavigate();
   const [availableJobs, setAvailableJobs] = useState([]);
-  const [selectedJob, setSelectedJob] = useState(null); // Now storing the full job object
+  const [selectedJob, setSelectedJob] = useState(null);
   const [expandedJobId, setExpandedJobId] = useState(null);
 
   // Form State - Auto populated by Clerk
@@ -22,7 +26,6 @@ export default function CandidatePortal() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState(null);
 
-  // 1. FETCH REAL OPEN JOBS ON LOAD AND HYDRATE USER
   useEffect(() => {
     if (user) {
       setCandidateName(user.fullName || '');
@@ -31,7 +34,7 @@ export default function CandidatePortal() {
 
     const fetchJobs = async () => {
       try {
-        const response = await axios.get('http://127.0.0.1:8000/api/get-jds/');
+        const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/get-jds/`);
         setAvailableJobs(response.data);
 
         // Check for intended job from Careers Page
@@ -42,7 +45,7 @@ export default function CandidatePortal() {
             setSelectedJob(matchedJob);
             setExpandedJobId(matchedJob.id);
           }
-          localStorage.removeItem('intended_job_id'); // clear it
+          localStorage.removeItem('intended_job_id');
         }
       } catch (err) {
         console.error("Failed to fetch jobs:", err);
@@ -67,7 +70,6 @@ export default function CandidatePortal() {
     }
   };
 
-  // 2. SUBMIT TO DJANGO BACKEND
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!resumeFile || !selectedJob || !candidateName || !candidateEmail) {
@@ -85,8 +87,7 @@ export default function CandidatePortal() {
     formData.append('file', resumeFile);
 
     try {
-      // Hits your Django view and triggers the LangGraph agents
-      await axios.post('http://127.0.0.1:8000/api/upload-resume/', formData, {
+      await axios.post(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/upload-resume/`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setIsSuccess(true);
@@ -109,7 +110,7 @@ export default function CandidatePortal() {
 
   const handleJobSelect = (job) => {
     setSelectedJob(job);
-    setExpandedJobId(job.id); // Auto-expand when selected
+    setExpandedJobId(job.id);
   };
 
   const toggleJobExpand = (jobId, e) => {
@@ -174,7 +175,7 @@ export default function CandidatePortal() {
                 <p className="text-lg">No open positions available at the moment.</p>
               </div>
             ) : (
-              availableJobs.map((job) => {
+              availableJobs.map((job, index) => {
                 const isSelected = selectedJob?.id === job.id;
                 const isExpanded = expandedJobId === job.id;
 
@@ -197,10 +198,11 @@ export default function CandidatePortal() {
                           {isSelected && <CheckCircle2 className="text-green-600 animate-fade-in" size={24} />}
                           <button
                             onClick={(e) => toggleJobExpand(job.id, e)}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
-                            aria-label={isExpanded ? "Collapse details" : "Expand details"}
+                            className="text-muted hover:text-ink transition-all duration-300 p-1 hover:bg-canvas rounded-full"
                           >
-                            {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                            <div className={`transform transition-transform duration-300 ${isExpanded ? 'rotate-180' : 'rotate-0'}`}>
+                              <ChevronDown size={18} />
+                            </div>
                           </button>
                         </div>
                       </div>
@@ -209,8 +211,8 @@ export default function CandidatePortal() {
                         <span className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200">
                           <MapPin size={16} className="text-slate-400"/> Remote / Hybrid
                         </span>
-                        <span className="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg border border-blue-100">
-                          <Clock size={16} className="text-blue-500"/> Full-time
+                        <span className="flex items-center gap-1.5 transition-colors group-hover:text-ink">
+                          <Clock size={14} className="text-muted-soft group-hover:text-muted transition-colors"/> Full-time
                         </span>
                       </div>
                     </div>
@@ -226,7 +228,7 @@ export default function CandidatePortal() {
                           {job.raw_text ? (
                             <p>{job.raw_text}</p>
                           ) : (
-                            <p className="text-slate-400 italic">Job description details are currently unavailable.</p>
+                            <p className="italic text-muted-soft">Job description details are currently unavailable.</p>
                           )}
                         </div>
                         {!isSelected && (
@@ -238,8 +240,8 @@ export default function CandidatePortal() {
                           </button>
                         )}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  </Card>
                 );
               })
             )}
@@ -266,7 +268,13 @@ export default function CandidatePortal() {
                 <AlertCircle size={20} className="shrink-0 mt-0.5 text-red-500" />
                 <p>{error}</p>
               </div>
-            )}
+              
+              {error && (
+                <div className="mb-6 p-4 bg-canvas-soft text-ink text-[14px] rounded-xl border border-hairline flex items-start gap-3 transition-all duration-300">
+                  <AlertCircle size={20} className="shrink-0 mt-0.5 text-muted" />
+                  <p>{error}</p>
+                </div>
+              )}
 
             {!isSuccess ? (
               <form onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -276,8 +284,7 @@ export default function CandidatePortal() {
                     <div className="bg-slate-900 text-white px-6 py-3 rounded-full font-bold shadow-soft-lg flex items-center gap-2 animate-bounce">
                       <ChevronRight size={20} className="rotate-180" /> Select a job first
                     </div>
-                  </div>
-                )}
+                  )}
 
                 <div className="space-y-4">
                   {/* HIDDEN INPUTS FOR QUICK APPLY */}
@@ -316,7 +323,6 @@ export default function CandidatePortal() {
                       </p>
                       <input id="resume-upload" type="file" accept=".pdf" className="hidden" onChange={(e) => setResumeFile(e.target.files[0])} disabled={!selectedJob || isSubmitting} />
                     </div>
-                  </div>
 
                   {resumeFile && (
                     <div className="bg-green-50 p-4 rounded-xl border border-green-200 text-sm text-green-800 flex items-center justify-between shadow-soft animate-fade-in">
@@ -324,14 +330,8 @@ export default function CandidatePortal() {
                         <FileText size={20} className="shrink-0 text-green-600" />
                         <span className="truncate font-bold">{resumeFile.name}</span>
                       </div>
-                      {!isSubmitting && (
-                        <button type="button" onClick={() => setResumeFile(null)} className="text-green-600 hover:text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition-colors ml-2" aria-label="Remove file">
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
 
                 <button
                   type="submit"
@@ -369,7 +369,9 @@ export default function CandidatePortal() {
           </div>
         </div>
 
-      </main>
+        </main>
+        <Footer />
+      </div>
     </div>
   );
 }

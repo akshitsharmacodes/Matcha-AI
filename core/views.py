@@ -1,3 +1,4 @@
+import os
 from rest_framework.decorators import api_view, parser_classes, authentication_classes, permission_classes
 from .authentication import ClerkJWTAuthentication
 from .permissions import IsHRAdmin
@@ -6,9 +7,10 @@ from rest_framework.response import Response
 from rest_framework import status
 from pypdf import PdfReader
 from django.core.mail import send_mail
+import threading
 
 # Import your local database models and the LangGraph multi-agent application
-from .models import JobDescription, Candidate, EvaluationReport, UserProfile
+from .models import JobDescription, Candidate, EvaluationReport, UserProfile, InterviewSession
 from .agents import matcha_agent_app
 from .knowledge_base import jd_ingestion_pipeline
 
@@ -215,6 +217,7 @@ def get_candidates(request):
         formatted_data.append({
             "id": candidate.id,
             "name": candidate.candidate_name,
+            "email": candidate.email,
             "role": role_title,
             "score": score,
             "summary": summary,
@@ -348,14 +351,15 @@ def delete_candidate_view(request, candidate_id):
     try:
         candidate = Candidate.objects.get(id=candidate_id)
         
-        # Purge their specific RAG embeddings from ChromaDB
-        import chromadb
+        # Purge their specific RAG embeddings from Pinecone
         import os
+        from pinecone import Pinecone
         try:
-            client = chromadb.PersistentClient(path=os.path.join(os.getcwd(), "chroma_storage"))
-            client.delete_collection(f"candidate_resume_{candidate_id}")
+            pc = Pinecone(api_key=os.environ.get("PINECONE_API_KEY", ""))
+            index = pc.Index("matcha-index")
+            index.delete(delete_all=True, namespace=f"candidate_resume_{candidate_id}")
         except Exception as e:
-            print(f"Chroma delete warning: {e}")
+            print(f"Pinecone delete warning: {e}")
             
         candidate.delete()
         return Response({"message": "Candidate deleted successfully"}, status=status.HTTP_200_OK)
@@ -369,7 +373,17 @@ def delete_jd_view(request, jd_id):
     """API to delete a Job Description. Its related candidates will be cascade deleted."""
     try:
         jd = JobDescription.objects.get(id=jd_id)
-        # Optional: could clean up Chroma collections here if using real persistent Chroma
+        
+        # Purge their specific RAG embeddings from Pinecone
+        import os
+        from pinecone import Pinecone
+        try:
+            pc = Pinecone(api_key=os.environ.get("PINECONE_API_KEY", ""))
+            index = pc.Index("matcha-index")
+            index.delete(delete_all=True, namespace=f"jd_collection_{jd_id}")
+        except Exception as e:
+            print(f"Pinecone delete warning: {e}")
+            
         jd.delete()
         return Response({"message": "Job Description deleted successfully"}, status=status.HTTP_200_OK)
     except JobDescription.DoesNotExist:
@@ -441,3 +455,85 @@ def edit_jd_view(request, jd_id):
     except Exception as e:
         print(f"Edit JD Error: {str(e)}")
         return Response({"error": f"Internal error during update: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+import requests
+import os
+
+@api_view(['POST'])
+@authentication_classes([ClerkJWTAuthentication])
+@permission_classes([IsHRAdmin])
+def schedule_interview_view(request):
+    """API for HR to manually generate an interview session link for a candidate."""
+    candidate_id = request.data.get('candidate_id')
+    if not candidate_id:
+        return Response({"error": "Missing candidate_id"}, status=status.HTTP_400_BAD_REQUEST)
+        
+    try:
+        candidate = Candidate.objects.get(id=candidate_id)
+        # Create a new session or get existing pending session
+        session, created = InterviewSession.objects.get_or_create(
+            candidate=candidate,
+            status='Pending'
+        )
+        # We also need to update the candidate's status to 'Interview' in the Kanban board
+        candidate.status = 'Interview'
+        candidate.save()
+        
+        import os
+        from .tasks import send_interview_email_task
+        
+        frontend_url = os.environ.get('FRONTEND_URL', 'https://matcha-ai-five.vercel.app')
+        interview_link = f"{frontend_url}/interview/{session.session_token}"
+        
+        if candidate.email:
+            try:
+                send_interview_email_task.delay(
+                    candidate_email=candidate.email,
+                    candidate_name=candidate.candidate_name,
+                    interview_link=interview_link,
+                    job_title=candidate.job_description.title if candidate.job_description else "the role"
+                )
+            except Exception as e:
+                print(f"Failed to queue email task: {e}")
+        
+        return Response({
+            "message": "Interview scheduled successfully.",
+            "session_token": session.session_token,
+            "interview_link": interview_link
+        }, status=status.HTTP_201_CREATED)
+    except Candidate.DoesNotExist:
+        return Response({"error": "Candidate not found"}, status=status.HTTP_404_NOT_FOUND)
+
+import uuid
+from livekit.api import AccessToken, VideoGrants
+
+from django.core.exceptions import ValidationError
+
+@api_view(['GET'])
+def get_openai_ephemeral_token(request, token):
+    """
+    API for the Frontend Browser to securely fetch a LiveKit Token for Beyond Presence AI Avatar.
+    The browser provides the Interview Session token, and we return the LiveKit url and token.
+    """
+    try:
+        # Strip any mistakenly appended query parameters from the path variable
+        clean_token = token.split('&')[0].split('?')[0]
+        
+        # 1. Verify this is a valid interview session
+        session = InterviewSession.objects.get(session_token=clean_token)
+        
+        if session.status == 'Completed':
+            return Response({"error": "This interview has already been completed."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # 2. Get the Beyond Presence API key and Agent ID securely
+        bp_api_key = os.getenv("BEYOND_PRESENCE_API_KEY")
+        bp_agent_id = os.getenv("BEYOND_PRESENCE_AGENT_ID")
+        
+        # For the Free Tier workaround, we do not call the API programmatically.
+        # We simply return success so the frontend can load the iframe.
+        return Response({
+            "message": "Session validated successfully. Ready to load iframe."
+        }, status=status.HTTP_200_OK)
+            
+    except (InterviewSession.DoesNotExist, ValidationError, ValueError):
+        return Response({"error": "Invalid session token"}, status=status.HTTP_404_NOT_FOUND)

@@ -125,14 +125,11 @@ export default function LandingPage() {
 
           if (res && res.data) {
             if (effectiveRole && effectiveRole !== res.data.role) {
-              const syncRes = await axios.post('http://127.0.0.1:8000/api/sync-user/', {
+              await axios.post(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/sync-user/`, {
                 clerk_id: user.id,
                 email: user.primaryEmailAddress?.emailAddress,
                 role: effectiveRole,
               });
-              handleRouting(syncRes.data.role, syncRes.data.is_hr_approved);
-            } else {
-              handleRouting(res.data.role, res.data.is_hr_approved);
             }
           } else {
             if (!effectiveRole) {
@@ -147,6 +144,7 @@ export default function LandingPage() {
             });
             handleRouting(syncRes.data.role, syncRes.data.is_hr_approved);
           }
+          setStatusMessage(''); // Clear message after sync
         } catch (err) {
           console.error('Sync error:', err);
           setStatusMessage('Error syncing profile. Please try again.');
@@ -157,18 +155,6 @@ export default function LandingPage() {
     }
   }, [isSignedIn, user, role]);
 
-  const handleRouting = (userRole, isHrApproved) => {
-    if (userRole === 'hr') {
-      if (isHrApproved) {
-        navigate('/hr');
-      } else {
-        setStatusMessage('Your HR account is pending admin validation. Please wait.');
-        setIsSyncing(false);
-      }
-    } else {
-      navigate('/candidate');
-    }
-  };
 
   const handleSignOut = () => {
     signOut();
@@ -1193,7 +1179,15 @@ export default function LandingPage() {
                 </div>
               </button>
             </div>
-          </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Sync Status Toast */}
+      {statusMessage && (
+        <div className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-3 px-4 py-3 bg-white/90 backdrop-blur-md border border-slate-200 text-slate-700 rounded-xl font-medium shadow-xl animate-in slide-in-from-bottom-5">
+          <div className="animate-spin rounded-full h-4 w-4 border-2 border-slate-200 border-t-emerald-600" />
+          {statusMessage}
         </div>
       )}
     </div>

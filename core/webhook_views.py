@@ -1,4 +1,6 @@
 import json
+import logging
+logger = logging.getLogger(__name__)
 from django.conf import settings
 from django.core.mail import send_mail
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
@@ -67,7 +69,7 @@ def clerk_webhook_view(request):
                     <div style="color: #27272a; font-size: 15px; line-height: 1.6;">
                       <p style="margin-bottom: 20px;">Hi <strong>{first_name}</strong>,</p>
                       <p style="margin-bottom: 24px;">We are thrilled to have you onboard. Explore our AI-powered recruitment platform and discover roles perfectly tailored to your skills.</p>
-                      <a href="http://localhost:5173/careers" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">View Open Roles</a>
+                      <a href="https://matcha-ai-five.vercel.app/careers" style="display: inline-block; background-color: #09090b; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">View Open Roles</a>
                     </div>
                     <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 32px 0;">
                     <p style="color: #71717a; font-size: 13px; margin: 0;">Best regards,<br>The Matcha Team</p>
@@ -80,3 +82,48 @@ def clerk_webhook_view(request):
                 print(f"Failed to send welcome email: {e}")
                 
     return Response({'message': 'Webhook received'}, status=status.HTTP_200_OK)
+
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([])
+def beyond_presence_webhook_view(request):
+    try:
+        payload = request.data
+        logger.info(f"Received Beyond Presence Webhook: {json.dumps(payload)}")
+        
+        candidate_token = payload.get('metadata', {}).get('candidate_token') or payload.get('candidate_token')
+        
+        if not candidate_token:
+            session_url = payload.get('session_url', '')
+            if 'candidate_token=' in session_url:
+                candidate_token = session_url.split('candidate_token=')[1].split('&')[0]
+
+        transcript = payload.get('transcript') or payload.get('chat_history')
+        if isinstance(transcript, list):
+            transcript = json.dumps(transcript)
+        elif not transcript:
+            transcript = "No transcript provided by webhook."
+            
+        if candidate_token:
+            from .models import InterviewSession
+            from .tasks import grade_interview_task
+            try:
+                session = InterviewSession.objects.get(session_token=candidate_token)
+                session.transcript = str(transcript)
+                session.status = 'Completed'
+                session.save()
+                
+                try:
+                    grade_interview_task.delay(session.id)
+                    logger.info(f"Triggered grading task for session {session.id}")
+                except Exception as task_err:
+                    logger.error(f"Failed to trigger Celery task (Redis down?): {task_err}")
+            except InterviewSession.DoesNotExist:
+                logger.error(f"InterviewSession not found for token {candidate_token}")
+        else:
+            logger.warning("No candidate_token found in Beyond Presence webhook payload")
+            
+        return Response({'message': 'Webhook processed'}, status=status.HTTP_200_OK)
+    except Exception as e:
+        logger.error(f"Error processing Beyond Presence webhook: {e}")
+        return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
