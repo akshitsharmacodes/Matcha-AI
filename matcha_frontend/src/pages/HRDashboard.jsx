@@ -5,11 +5,82 @@ import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
 import UploadJDModal from '../components/UploadJDModal';
-import { UploadCloud, X, Trash2, ChevronRight, CheckCircle2, Copy, FileText, Info, Link, Loader2 } from 'lucide-react';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
+import { Users, FileText, CheckCircle2, UploadCloud, X, GripVertical, Trash2, ShieldCheck } from 'lucide-react';
+import { DndContext, closestCorners, KeyboardSensor, PointerSensor, useSensor, useSensors, DragOverlay, useDroppable } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
-const STATUS_OPTIONS = ['Evaluating', 'Shortlisted', 'Interview', 'Rejected'];
+const COLUMNS = [
+  { id: 'Evaluating', title: 'Evaluating (AI)' },
+  { id: 'Shortlisted', title: 'Shortlisted' },
+  { id: 'Interview', title: 'Interview' },
+  { id: 'Rejected', title: 'Rejected' },
+];
+
+function SortableCandidateCard({ candidate, onClick }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: candidate.id.toString(), data: { candidate } });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`bg-white p-4 rounded-xl border ${isDragging ? 'border-green-500 shadow-soft-lg ring-2 ring-green-100' : 'border-slate-200 hover:border-slate-300 hover:shadow-soft'} shadow-soft mb-3 group cursor-pointer relative flex gap-3 transition-all duration-150`}
+      onClick={() => onClick(candidate)}
+    >
+      <div {...attributes} {...listeners} className="mt-1 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+        <GripVertical className="text-slate-400 hover:text-slate-700" size={18} />
+      </div>
+      <div className="flex-grow min-w-0">
+        <h4 className="font-bold text-slate-900 truncate">{candidate.name}</h4>
+        <p className="text-xs text-slate-500 mb-2.5 truncate" title={candidate.role}>{candidate.role}</p>
+        {candidate.status === 'Evaluating' ? (
+          <span className="badge-blue w-fit">
+            <span className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"></span>
+            Pending
+          </span>
+        ) : (
+          <span className={`badge w-fit ${candidate.score >= 70 ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
+            AI Score: {candidate.score}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DroppableColumn({ column, candidates, setSelectedCandidate }) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+
+  return (
+    <div className={`w-80 flex-shrink-0 bg-slate-100/70 rounded-2xl flex flex-col h-[calc(100vh-220px)] border ${isOver ? 'border-green-400 bg-green-50/40' : 'border-slate-200'} shadow-soft overflow-hidden transition-colors duration-200`}>
+      <div className="p-4 border-b border-slate-200/70 flex justify-between items-center bg-white/60 shrink-0">
+        <h3 className="font-extrabold text-slate-700 text-sm tracking-wide">{column.title}</h3>
+        <span className="bg-white border border-slate-200 text-slate-700 text-xs px-2.5 py-0.5 rounded-full font-bold shadow-soft">
+          {candidates.length}
+        </span>
+      </div>
+
+      <div className="p-3 flex-grow overflow-y-auto custom-scrollbar" ref={setNodeRef}>
+        <SortableContext items={candidates.map(c => c.id.toString())} strategy={verticalListSortingStrategy}>
+          {candidates.map(candidate => (
+            <SortableCandidateCard key={candidate.id} candidate={candidate} onClick={setSelectedCandidate} />
+          ))}
+          {candidates.length === 0 && (
+            <div className="text-center text-xs text-slate-400 py-8 px-2 border border-dashed border-slate-200 rounded-xl">
+              No candidates here yet
+            </div>
+          )}
+        </SortableContext>
+      </div>
+    </div>
+  );
+}
 
 export default function HRDashboard() {
   const [candidates, setCandidates] = useState([]);
@@ -144,76 +215,108 @@ export default function HRDashboard() {
 
   return (
     <DashboardLayout>
-      <div className="relative min-h-[calc(100vh-80px)] md:h-[calc(100vh-80px)] flex bg-canvas">
-        {/* Mint Orb Atmospheric Background */}
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-mint)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none translate-x-1/4 -translate-y-1/4 z-0"></div>
+      <div className="max-w-7xl mx-auto h-full flex flex-col">
 
-        {/* Master-Detail Split Container */}
-        <div className="flex flex-col md:grid md:grid-cols-12 w-full h-full relative z-10">
+        {/* HEADER SECTION */}
+        <div className="flex flex-wrap justify-between items-end gap-4 mb-6 shrink-0">
+          <div>
+            <p className="label-eyebrow mb-2">Hiring Pipeline</p>
+            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Candidate Pipeline</h2>
+            <p className="text-slate-500 mt-1 text-sm">Manage pipelines and drag-and-drop candidates between stages.</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="badge-green border border-green-200 px-4 py-2 rounded-xl">
+              <ShieldCheck size={15} /> Pass Threshold: 85/100
+            </div>
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="btn-primary btn-md"
+            >
+              <UploadCloud size={18} />
+              New JD Pipeline
+            </button>
+          </div>
+        </div>
 
-          {/* LEFT COLUMN: Candidate List */}
-          <div className="w-full md:col-span-5 lg:col-span-4 xl:col-span-3 border-r border-hairline flex flex-col md:h-[calc(100vh-80px)] bg-canvas shadow-[10px_0_15px_-3px_rgba(0,0,0,0.1)] z-10 shrink-0">
-            {/* Header & Filters */}
-            <div className="px-6 pb-6 pt-2 shrink-0">
-              <div className="flex justify-between items-center mb-6">
-                <div>
-                  <h2 className="font-display text-[32px] font-light tracking-tight text-ink leading-none">Candidates</h2>
-                </div>
-                <Button onClick={() => setIsModalOpen(true)} className="px-3 py-2 h-auto text-[13px]">
-                  <UploadCloud size={16} className="mr-1.5" />
-                  New JD
-                </Button>
-              </div>
+        {error && (
+          <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl font-semibold shrink-0 text-sm flex items-center gap-2">
+            <X size={18} className="text-red-500 shrink-0" /> {error}
+          </div>
+        )}
 
-              {error && <div className="mb-4 p-3 bg-canvas-soft border border-hairline-strong text-ink rounded-lg font-medium text-[13px] flex items-center gap-2"><X size={16} className="text-muted shrink-0" /> {error}</div>}
-
-              {/* TAB FILTERS */}
-              <div className="flex flex-wrap items-center gap-1">
-                {['All', ...STATUS_OPTIONS].map(tab => (
-                  <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors border ${activeTab === tab ? 'bg-ink text-canvas border-ink shadow-md' : 'text-body bg-canvas-soft border-hairline hover:border-hairline-strong'}`}
-                  >
-                    {tab}
-                    <span className={`ml-1.5 text-[11px] px-1.5 py-0.5 rounded-full ${activeTab === tab ? 'bg-canvas/20' : 'bg-surface-card border border-hairline'}`}>
-                      {tab === 'All' ? candidates.length : candidates.filter(c => c.status === tab).length}
-                    </span>
-                  </button>
+        {/* KANBAN BOARD AREA */}
+        <div className="flex-grow overflow-x-auto overflow-y-hidden pb-8 custom-scrollbar">
+          {isLoading ? (
+            <div className="text-slate-500 text-center py-20 flex flex-col items-center justify-center gap-4">
+              <span className="animate-spin rounded-full h-8 w-8 border-4 border-slate-300 border-t-green-600"></span>
+              Loading your pipeline data...
+            </div>
+          ) : (
+            <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+              <div className="flex gap-5 h-full px-1 min-w-max">
+                {COLUMNS.map((column) => (
+                  <DroppableColumn
+                    key={column.id}
+                    column={column}
+                    candidates={getCandidatesByStatus(column.id)}
+                    setSelectedCandidate={setSelectedCandidate}
+                  />
                 ))}
               </div>
-            </div>
 
-            {/* Candidate Cards List */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar px-4 pb-6 space-y-2 relative">
-              {isLoading ? (
-                <div className="text-muted text-center py-10 flex flex-col items-center justify-center gap-3">
-                  <div className="animate-spin rounded-full h-6 w-6 border border-ink border-t-transparent"></div>
-                  <span className="text-[13px]">Loading candidates...</span>
-                </div>
-              ) : filteredCandidates.length === 0 ? (
-                <div className="p-8 text-center text-muted text-[13px] bg-canvas-soft rounded-xl border border-hairline mx-2">
-                  No candidates found in this stage.
-                </div>
-              ) : (
-                filteredCandidates.map((candidate) => (
-                  <div
-                    key={candidate.id}
-                    onClick={() => setSelectedCandidate(candidate)}
-                    className={`p-4 rounded-xl cursor-pointer transition-all duration-300 border ${selectedCandidate?.id === candidate.id ? 'bg-canvas-soft border-ink shadow-md scale-[1.01]' : 'bg-surface-card border-hairline hover:border-hairline-strong hover:bg-canvas-soft/80'}`}
-                  >
-                    <div className="flex justify-between items-start mb-1">
-                      <h4 className="font-bold text-[15px] font-sans text-ink leading-tight pr-2">{candidate.name}</h4>
-                      {candidate.status === 'Evaluating' ? (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted uppercase tracking-wider shrink-0 bg-canvas px-2 py-0.5 rounded-full border border-hairline">
-                          <div className="w-2.5 h-2.5 border border-muted border-t-transparent rounded-full animate-spin"></div>
-                          Evaluating
-                        </span>
-                      ) : (
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[12px] font-bold tracking-wide border shrink-0 ${candidate.score >= 70 ? 'bg-canvas text-ink border-ink shadow-sm' : 'bg-canvas-soft text-muted border-hairline'}`}>
-                          {candidate.score}
-                        </span>
-                      )}
+              <DragOverlay>
+                {activeCandidate ? (
+                  <div className="bg-white p-4 rounded-xl border-2 border-green-500 shadow-soft-lg opacity-95 w-80 rotate-2 cursor-grabbing">
+                    <h4 className="font-bold text-slate-900">{activeCandidate.name}</h4>
+                    <p className="text-xs text-slate-500 mb-2 truncate">{activeCandidate.role}</p>
+                    <span className={`badge ${activeCandidate.score >= 70 ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
+                      AI Score: {activeCandidate.score}
+                    </span>
+                  </div>
+                ) : null}
+              </DragOverlay>
+            </DndContext>
+          )}
+        </div>
+      </div>
+
+      {/* MODALS */}
+      <UploadJDModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onRefresh={fetchCandidates} />
+
+      {selectedCandidate && (
+        <div className="modal-backdrop" onClick={() => setSelectedCandidate(null)} role="dialog" aria-modal="true">
+          <div className="modal-panel max-w-3xl max-h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="px-8 py-6 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+              <div>
+                <h2 className="text-2xl font-extrabold text-slate-900">{selectedCandidate.name}</h2>
+                <p className="text-slate-500">{selectedCandidate.role}</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button onClick={() => handleDeleteCandidate(selectedCandidate.id)} className="text-red-500 hover:text-white bg-red-50 hover:bg-red-600 p-2 rounded-lg transition-colors" title="Delete Candidate" aria-label="Delete candidate">
+                  <Trash2 size={20} />
+                </button>
+                <button onClick={() => setSelectedCandidate(null)} className="text-slate-400 hover:text-slate-800 hover:bg-slate-100 p-2 rounded-lg transition-colors" aria-label="Close">
+                  <X size={24} />
+                </button>
+              </div>
+            </div>
+            <div className="p-8 overflow-y-auto custom-scrollbar">
+              <div className="mb-6 flex items-center gap-2">
+                <span className="label-eyebrow text-slate-400">Current Stage:</span>
+                <span className="badge-indigo">{selectedCandidate.status}</span>
+              </div>
+
+              <div className="mb-8">
+                <h3 className="label-eyebrow text-slate-400 mb-3">Application Lifecycle</h3>
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <div className="flex flex-col items-center">
+                    <div className="w-6 h-6 rounded-full bg-green-500 text-white flex items-center justify-center"><CheckCircle2 size={14} /></div>
+                    <span className="text-xs mt-1 text-slate-500">Evaluating</span>
+                  </div>
+                  <div className="w-12 h-0.5 bg-green-200 -mt-4"></div>
+                  <div className="flex flex-col items-center">
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedCandidate.status === 'Evaluating' ? 'bg-slate-200 text-slate-400' : 'bg-green-500 text-white'}`}>
+                      {selectedCandidate.status === 'Evaluating' ? <CheckCircle2 size={14} /> : <CheckCircle2 size={14} />}
                     </div>
                     <p className="text-[12px] text-muted mb-0.5 truncate">{candidate.email}</p>
                     <p className="text-[13px] text-body line-clamp-1 mb-3 font-medium">{candidate.role}</p>
@@ -257,90 +360,35 @@ export default function HRDashboard() {
                     <p className="font-sans text-[16px] text-body font-medium bg-canvas-soft border border-hairline inline-block px-3 py-1 rounded-lg shadow-sm">{selectedCandidate.role}</p>
                   </div>
 
-                  <div className="flex flex-col items-end gap-3 shrink-0 ml-6">
-                    {selectedCandidate.status !== 'Evaluating' && (
-                      <div className="flex flex-col items-end">
-                        <span className="text-[11px] font-bold text-muted uppercase tracking-wider mb-1">AI Match Score</span>
-                        <span className={`px-4 py-1.5 rounded-lg text-[24px] font-bold border shadow-sm ${selectedCandidate.score >= 70 ? 'bg-canvas text-ink border-ink' : 'bg-surface-card text-muted border-hairline'}`}>
-                          {selectedCandidate.score}/100
-                        </span>
-                      </div>
-                    )}
-
-                    {selectedCandidate.status === 'Shortlisted' && (
-                      <Button
-                        onClick={() => handleScheduleInterview(selectedCandidate.id)}
-                        disabled={isGeneratingLink}
-                        className="mb-2 bg-ink text-canvas hover:bg-ink/90 flex items-center gap-2"
-                      >
-                        {isGeneratingLink ? <Loader2 className="animate-spin" size={16} /> : <Link size={16} />}
-                        Move to Interview & Generate Link
-                      </Button>
-                    )}
-
-                    <div className="mt-2 text-right">
-                      <span className="text-[11px] font-bold text-muted uppercase tracking-wider block mb-1">Pipeline Stage</span>
-                      <select
-                        value={selectedCandidate.status}
-                        onChange={(e) => handleStatusChange(selectedCandidate.id, e.target.value)}
-                        disabled={selectedCandidate.status === 'Evaluating'}
-                        className="bg-canvas border border-ink text-ink text-[14px] font-bold rounded-lg px-4 py-2 focus:outline-none shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed appearance-none pr-8 relative"
-                      >
-                        {STATUS_OPTIONS.map(status => (
-                          <option key={status} value={status} disabled={status === 'Evaluating' && selectedCandidate.status !== 'Evaluating'}>{status}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+              {selectedCandidate.status === 'Evaluating' ? (
+                <div className="py-12 flex flex-col items-center justify-center bg-slate-50 rounded-2xl border border-slate-100 mb-6">
+                  <div className="animate-spin rounded-full h-10 w-10 border-4 border-slate-200 border-t-blue-600 mb-4"></div>
+                  <h3 className="font-bold text-slate-700">AI Evaluation in Progress</h3>
+                  <p className="text-sm text-slate-500">The agent is currently analyzing the resume...</p>
                 </div>
+              ) : (
+                <>
+                  <h3 className="label-eyebrow text-slate-400 mb-2">AI Screening Summary (Score: {selectedCandidate.score}/100)</h3>
+                  <p className="bg-slate-50 p-4 rounded-xl text-slate-700 mb-6 leading-relaxed">{selectedCandidate.summary}</p>
 
-                {/* AI Interview Setup (if Interview stage) */}
-                {selectedCandidate.status === 'Interview' && (
-                  <div className="mb-8 p-6 bg-surface-card border-2 border-hairline-strong rounded-2xl shadow-sm transition-all animate-in fade-in zoom-in duration-500">
-                    <h3 className="text-[14px] font-bold text-ink uppercase tracking-wide mb-4 flex items-center gap-2">
-                      <Link size={18} className="text-[#10b981]" />
-                      AI Interview Link Generated
-                    </h3>
-                    <p className="text-[13px] text-body mb-4 leading-relaxed">An automated email has been dispatched to <span className="font-bold text-ink">{selectedCandidate.email}</span> with this unique interview link. The AI agent is ready to conduct the interview.</p>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 bg-canvas border border-hairline rounded-lg px-4 py-3 text-[14px] font-mono text-ink truncate select-all shadow-inner">
-                        {selectedCandidate.generated_link || "Link will appear here... please wait or refresh."}
-                      </div>
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          if (selectedCandidate.generated_link) {
-                            navigator.clipboard.writeText(selectedCandidate.generated_link);
-                            toast.success("Link Copied!");
-                          }
-                        }}
-                        className="px-4 py-3 hover:shadow-md transition-all"
-                      >
-                        <Copy size={16} className="mr-2" /> Copy Link
-                      </Button>
-                    </div>
+                  {selectedCandidate.feedback && (
+                    <>
+                      <h3 className="label-eyebrow text-slate-400 mb-2">HR Feedback Synthesis</h3>
+                      <p className="bg-indigo-50 p-4 rounded-xl text-indigo-900 mb-6 font-medium leading-relaxed">{selectedCandidate.feedback}</p>
+                    </>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-4 mb-6">
+                    <div className="bg-emerald-50 p-4 rounded-xl text-emerald-800 text-sm font-medium">✓ Matched: {selectedCandidate.matching_skills?.join(', ')}</div>
+                    <div className="bg-red-50 p-4 rounded-xl text-red-800 text-sm font-medium">✗ Missing: {selectedCandidate.missing_skills?.join(', ')}</div>
                   </div>
-                )}
 
-                {/* Profile Body */}
-                <div className="space-y-8">
-                  {selectedCandidate.status === 'Evaluating' ? (
-                    <div className="py-20 flex flex-col items-center justify-center bg-surface-card rounded-2xl border border-hairline shadow-sm text-center px-6">
-                      <div className="flex items-center justify-center gap-2 relative group cursor-help mb-4">
-                        <h3 className="font-sans font-medium text-ink text-[18px]">AI Evaluation in Progress</h3>
-                        <Info size={18} className="text-muted group-hover:text-ink transition-colors" />
-
-                        {/* Hover Tooltip Card */}
-                        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 hidden group-hover:block w-72 bg-ink text-canvas text-[13px] font-medium leading-relaxed p-4 rounded-xl shadow-xl z-50 text-left">
-                          The agent is currently deeply analyzing the resume, extracting skills, and generating a tailored interview strategy...
-                          {/* Triangle pointer */}
-                          <div className="absolute -top-2 left-1/2 -translate-x-1/2 border-4 border-transparent border-b-ink"></div>
-                        </div>
-                      </div>
-
-                      <p className="text-[#10b981] font-bold text-[14px] bg-[#10b981]/10 px-4 py-2 rounded-lg inline-flex items-center gap-2">
-                        <CheckCircle2 size={16} /> Resume successfully queued for AI processing!
-                      </p>
+                  {selectedCandidate.questions?.length > 0 && (
+                    <div>
+                      <h3 className="label-eyebrow text-slate-400 mb-4">Recommended Interview Questions</h3>
+                      {selectedCandidate.questions.map((q, i) => (
+                        <div key={i} className="mb-3 p-3 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 shadow-soft">Q{i + 1}. {q}</div>
+                      ))}
                     </div>
                   ) : (
                     <>

@@ -61,7 +61,7 @@ export default function CareersPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editRawText, setEditRawText] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  
+
   const { isSignedIn, user } = useUser();
   const { openSignIn } = useClerk();
   const { getToken } = useAuth();
@@ -112,12 +112,12 @@ export default function CareersPage() {
     setIsSaving(true);
     try {
       const token = await getToken();
-      await axios.put(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/edit-jd/${editingJob.id}/`, 
+      await axios.put(`http://127.0.0.1:8000/api/edit-jd/${editingJob.id}/`,
         { title: editTitle, raw_text: editRawText },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      
-      setAvailableJobs(prev => prev.map(j => 
+
+      setAvailableJobs(prev => prev.map(j =>
         j.id === editingJob.id ? { ...j, title: editTitle, raw_text: editRawText } : j
       ));
       setEditingJob(null);
@@ -131,6 +131,7 @@ export default function CareersPage() {
 
   const handleApply = (jobId) => {
     localStorage.setItem('intended_job_id', jobId);
+
     if (isSignedIn) {
       navigate('/candidate');
     } else {
@@ -144,56 +145,70 @@ export default function CareersPage() {
   );
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col font-sans text-ink relative overflow-hidden">
-      {/* Peach Orb Atmospheric Background */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-peach)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none translate-x-1/4 -translate-y-1/4 z-0"></div>
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      {/* HEADER */}
+      <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 h-16 flex items-center justify-between px-8 sticky top-0 z-50 shadow-sm">
+        <div className="flex items-center gap-4 cursor-pointer" onClick={() => navigate('/')}>
+          <h1 className="text-xl font-extrabold tracking-tight flex items-center gap-2">
+            <div className="w-8 h-8 brand-gradient-bg rounded-lg flex items-center justify-center text-white shadow-soft">🍵</div>
+            <span className="text-slate-900">matcha.ai</span>
+            <span className="text-slate-300 font-normal mx-1">|</span>
+            <span className="text-slate-500 font-bold">Careers</span>
+          </h1>
+        </div>
+        <div className="flex items-center gap-4">
+          {!isSignedIn && (
+            <button
+              onClick={() => openSignIn({ afterSignInUrl: '/candidate' })}
+              className="btn-dark btn-sm rounded-full"
+            >
+              Sign In
+            </button>
+          )}
+        </div>
+      </header>
 
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <TopNav />
+      {/* HERO SECTION */}
+      <div className="bg-slate-900 text-white py-20 px-8 text-center relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-green-500/15 via-transparent to-teal-500/10 pointer-events-none"></div>
+        <div className="absolute inset-0 bg-grid-slate pointer-events-none opacity-40"></div>
+        <p className="label-eyebrow text-green-400 mb-4 relative">Join the Team</p>
+        <h2 className="text-5xl font-extrabold mb-6 tracking-tight relative">Open Positions</h2>
+        <p className="text-slate-300 max-w-2xl mx-auto text-xl leading-relaxed relative">
+          Join our mission to revolutionize hiring with AI. Explore open roles below.
+        </p>
+      </div>
 
-        <main className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-[96px] pt-[50px] flex-1">
-          <div className="mb-8 w-full">
-            <TextInput
-              placeholder="Search open positions..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-[16px] py-3 shadow-sm"
-            />
-          </div>
-        <div className="flex flex-col gap-4">
-          {filteredJobs.length === 0 ? (
-            <Card className="text-center flex flex-col items-center py-[48px]">
-              <Briefcase size={40} className="text-muted-soft mb-4" />
-              <p className="text-body font-sans text-[16px]">No open positions available at the moment.</p>
-            </Card>
+      <main className="max-w-4xl mx-auto px-6 py-12">
+        <div className="flex flex-col gap-5">
+          {availableJobs.length === 0 ? (
+            <div className="p-12 text-center text-slate-500 card flex flex-col items-center">
+              <Briefcase size={48} className="text-slate-300 mb-4" />
+              <p className="text-lg">No open positions available at the moment.</p>
+            </div>
           ) : (
             filteredJobs.map((job, index) => {
               const isExpanded = expandedJobId === job.id;
-              const visualId = filteredJobs.length - index;
-              
+              const visualId = availableJobs.length - index; // Re-sequences perfectly based on array length
+
               return (
-                <AnimatedJobCard key={job.id} delay={visualId * 100}>
-                  <Card 
-                    interactive={true}
-                    className="cursor-pointer group p-0 overflow-hidden" 
-                    onClick={(e) => toggleJobExpand(job.id, e)}
-                  >
-                    <div className="p-[24px]">
+                <div key={job.id} className="bg-white rounded-2xl border border-slate-200 hover:border-green-300 hover:shadow-soft-lg shadow-soft transition-all duration-200 overflow-hidden group">
+                  <div className="p-6 cursor-pointer" onClick={(e) => toggleJobExpand(job.id, e)}>
                     <div className="flex justify-between items-start mb-3">
-                      <h4 className="text-[20px] font-medium font-sans text-ink flex items-center gap-3">
-                        <span className="text-[12px] font-semibold tracking-[0.96px] uppercase bg-canvas-soft text-muted px-2 py-1 rounded-[4px] border border-hairline-soft">#{visualId}</span>
+                      <h4 className="text-xl font-extrabold text-slate-900 group-hover:text-green-700 transition-colors flex items-center gap-2">
+                        <span className="text-sm bg-slate-100 text-slate-500 px-2.5 py-1 rounded-md border border-slate-200 font-bold">Pipeline #{visualId}</span>
                         {job.title}
                       </h4>
                       <div className="flex items-center gap-2">
                         {user?.publicMetadata?.role === 'hr' && (
                           <>
-                            <button 
+                            <button
                               onClick={(e) => handleEditClick(job, e)}
                               className="text-[13px] font-medium text-muted hover:text-ink transition-colors flex items-center gap-1 bg-canvas-soft px-3 py-1 rounded-pill"
                             >
                               <Edit2 size={14} /> Edit
                             </button>
-                            <button 
+                            <button
                               onClick={(e) => handleDelete(job.id, e)}
                               className="text-[13px] font-medium text-red-600 hover:text-red-700 transition-colors bg-red-50 px-3 py-1 rounded-pill"
                             >
@@ -201,15 +216,18 @@ export default function CareersPage() {
                             </button>
                           </>
                         )}
-                        <button className="text-muted group-hover:text-ink transition-colors ml-2">
+                        <button
+                          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+                          aria-label={isExpanded ? "Collapse details" : "Expand details"}
+                        >
                           {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                         </button>
                       </div>
                     </div>
-                    
-                    <div className="flex flex-wrap gap-4 text-[14px] text-body">
-                      <span className="flex items-center gap-1.5">
-                        <MapPin size={16} className="text-muted-soft"/> Remote / Hybrid
+
+                    <div className="flex flex-wrap gap-3 text-sm font-bold">
+                      <span className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200">
+                        <MapPin size={16} className="text-slate-400"/> Remote / Hybrid
                       </span>
                       <span className="flex items-center gap-1.5">
                         <Clock size={16} className="text-muted-soft"/> Full-time
@@ -218,21 +236,21 @@ export default function CareersPage() {
                   </div>
 
                   {isExpanded && (
-                    <div className="border-t border-hairline bg-canvas-soft p-[24px]">
-                      <h5 className="font-sans font-medium text-[16px] text-ink flex items-center gap-2 mb-4">
-                        <FileText size={18} className="text-muted" />
+                    <div className="border-t border-slate-100 bg-slate-50 p-6 animate-slide-down">
+                      <h5 className="font-bold text-slate-800 flex items-center gap-2 mb-3">
+                        <FileText size={18} className="text-green-600" />
                         About the Role
                       </h5>
-                      <div className="prose prose-sm prose-slate max-w-none mb-6">
+                      <div className="prose-jd">
                         {job.raw_text ? (
-                          <p className="whitespace-pre-wrap text-[15px] leading-[1.6] text-body">{job.raw_text}</p>
+                          <p>{job.raw_text}</p>
                         ) : (
                           <p className="text-muted-soft italic text-[15px]">Job description details are currently unavailable.</p>
                         )}
                       </div>
-                      <Button 
-                        onClick={(e) => { e.stopPropagation(); handleApply(job.id); }}
-                        className="w-full"
+                      <button
+                        onClick={() => handleApply(job.id)}
+                        className="btn-primary btn-md w-full mt-6"
                       >
                         Apply for this Role
                       </Button>
@@ -250,28 +268,33 @@ export default function CareersPage() {
 
       {/* Edit JD Modal */}
       {editingJob && (
-        <div className="fixed inset-0 bg-surface-dark/40 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-2xl relative animate-in zoom-in-95 duration-200">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-jd-title">
+          <div className="modal-panel max-w-2xl p-8">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="font-display text-3xl font-light text-ink">Edit Job Description</h2>
-              <button onClick={() => setEditingJob(null)} className="p-2 text-muted hover:text-ink transition-colors rounded-full hover:bg-canvas-soft"><X size={20} /></button>
+              <h2 id="edit-jd-title" className="text-xl font-extrabold text-slate-900">Edit Job Description</h2>
+              <button onClick={() => setEditingJob(null)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors" aria-label="Close">
+                <X size={20} />
+              </button>
             </div>
-            
-            <form onSubmit={handleEditSave} className="flex flex-col gap-6">
+
+            <form onSubmit={handleEditSave} className="flex flex-col gap-4">
               <div>
-                <label className="block font-sans text-[15px] font-medium text-ink mb-2">Job Title</label>
-                <TextInput 
+                <label htmlFor="edit-jd-title-input" className="field-label">Job Title</label>
+                <input
+                  id="edit-jd-title-input"
                   required
+                  className="input-field"
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                 />
               </div>
 
               <div>
-                <label className="block font-sans text-[15px] font-medium text-ink mb-2">Raw Job Description Text</label>
-                <textarea 
+                <label htmlFor="edit-jd-text" className="field-label">Raw Job Description Text</label>
+                <textarea
+                  id="edit-jd-text"
                   required
-                  className="w-full p-4 border border-hairline-strong rounded-[8px] h-[300px] resize-none focus:outline-none focus:border-[2px] focus:border-ink transition-all text-[15px] leading-[1.6] bg-surface-card text-ink font-sans"
+                  className="input-field h-64 resize-none text-sm leading-relaxed"
                   value={editRawText}
                   onChange={(e) => setEditRawText(e.target.value)}
                 />
@@ -280,22 +303,24 @@ export default function CareersPage() {
                 </p>
               </div>
 
-              <div className="flex gap-4 w-full mt-2">
-                <Button 
+              <div className="flex gap-4 w-full mt-4">
+                <button
                   type="button"
                   variant="outline"
                   onClick={() => setEditingJob(null)}
-                  className="flex-1"
+                  className="btn-secondary btn-md flex-1"
                 >
                   Cancel
-                </Button>
-                <Button 
+                </button>
+                <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex-1"
+                  className="btn-primary btn-md flex-1"
                 >
-                  {isSaving ? "Updating AI Agent..." : "Save & Sync with AI"}
-                </Button>
+                  {isSaving ? (
+                    <><span className="animate-spin rounded-full h-4 w-4 border-2 border-white/40 border-t-white"></span> Updating AI Agent...</>
+                  ) : "Save & Sync with AI"}
+                </button>
               </div>
             </form>
           </Card>

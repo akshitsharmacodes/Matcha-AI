@@ -14,11 +14,13 @@ export default function CandidatePortal() {
   const [availableJobs, setAvailableJobs] = useState([]);
   const [selectedJob, setSelectedJob] = useState(null);
   const [expandedJobId, setExpandedJobId] = useState(null);
-  
+
+  // Form State - Auto populated by Clerk
   const [candidateName, setCandidateName] = useState('');
   const [candidateEmail, setCandidateEmail] = useState('');
   const [resumeFile, setResumeFile] = useState(null);
-  
+
+  // UI State
   const [dragActive, setDragActive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -34,7 +36,8 @@ export default function CandidatePortal() {
       try {
         const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/get-jds/`);
         setAvailableJobs(response.data);
-        
+
+        // Check for intended job from Careers Page
         const intendedJobId = localStorage.getItem('intended_job_id');
         if (intendedJobId) {
           const matchedJob = response.data.find(j => j.id.toString() === intendedJobId);
@@ -73,7 +76,7 @@ export default function CandidatePortal() {
       setError("Please fill all fields and upload a resume.");
       return;
     }
-    
+
     setIsSubmitting(true);
     setError(null);
 
@@ -116,55 +119,84 @@ export default function CandidatePortal() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col font-sans text-ink relative overflow-hidden">
-      {/* Sky and Lavender Dual Orb Atmospheric Background */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-sky)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none translate-x-1/4 -translate-y-1/4 z-0"></div>
-      <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-lavender)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none -translate-x-1/4 translate-y-1/4 z-0"></div>
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
 
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <TopNav />
+      {/* PREMIUM HEADER */}
+      <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 h-16 flex items-center justify-between px-8 sticky top-0 z-50 shadow-sm">
+        <h1 className="text-xl font-extrabold tracking-tight flex items-center gap-2 cursor-pointer" onClick={() => navigate('/careers')}>
+          <div className="w-8 h-8 brand-gradient-bg rounded-lg flex items-center justify-center text-white shadow-soft">
+            🍵
+          </div>
+          <span className="text-slate-900">matcha.ai</span>
+          <span className="text-slate-300 font-normal mx-1">|</span>
+          <span className="text-slate-500 font-bold">Careers</span>
+        </h1>
+        <div className="flex items-center gap-4">
+           <div className="text-right hidden sm:block">
+             <p className="text-sm font-bold text-slate-900 leading-tight">
+               {user?.fullName || user?.primaryEmailAddress?.emailAddress || 'Candidate'}
+             </p>
+           </div>
+           <UserButton userProfileUrl="/profile" />
+        </div>
+      </header>
 
-        <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 flex-1 grid grid-cols-1 md:grid-cols-12 gap-8 h-[calc(100vh-144px)] min-h-[500px]">
-        
-        {/* LEFT COLUMN: JOB BOARD */}
-        <div className="md:col-span-7 flex flex-col h-full overflow-hidden">
-          <div className="flex items-center justify-between mb-6 border-b border-hairline pb-4 shrink-0">
-            <h3 className="text-[20px] font-medium font-sans text-ink flex items-center gap-2">
-              <Briefcase size={20} className="text-muted" />
+      {/* HERO SECTION */}
+      <div className="bg-slate-900 text-white py-20 px-8 text-center relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-green-500/15 via-transparent to-teal-500/10 pointer-events-none"></div>
+        <div className="absolute inset-0 bg-grid-slate pointer-events-none opacity-40"></div>
+        <p className="label-eyebrow text-green-400 mb-4 relative">Open Roles, Faster Decisions</p>
+        <h2 className="text-5xl font-extrabold mb-6 tracking-tight relative">Find Your Next Big Opportunity</h2>
+        <p className="text-slate-300 max-w-2xl mx-auto text-xl leading-relaxed relative">
+          Upload your profile once. Let our AI instantly match your skills to the perfect role and fast-track your interview.
+        </p>
+      </div>
+
+      <main className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 relative">
+
+        {/* LEFT COLUMN: JOB BOARD (SCROLLABLE) */}
+        <div className="lg:col-span-7">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-2xl font-extrabold flex items-center gap-3 text-slate-800">
+              <div className="p-2 bg-green-100 rounded-lg text-green-700">
+                <Briefcase size={24} />
+              </div>
               Open Positions
             </h3>
-            <span className="text-[13px] font-bold tracking-[0.96px] uppercase text-muted">
+            <span className="badge-slate border border-slate-200 px-3 py-1.5">
               {availableJobs.length} Roles
             </span>
           </div>
-          
-          <div className="flex flex-col gap-4 pb-12 overflow-y-auto pr-2 custom-scrollbar flex-1">
+
+          <div className="flex flex-col gap-5 pb-12">
             {availableJobs.length === 0 ? (
-              <Card className="text-center py-12 transition-opacity duration-500 shrink-0">
-                <Briefcase size={40} className="text-muted-soft mx-auto mb-4" />
-                <p className="text-[16px] text-body">No open positions available at the moment.</p>
-              </Card>
+              <div className="p-12 text-center text-slate-500 card flex flex-col items-center">
+                <Briefcase size={48} className="text-slate-300 mb-4" />
+                <p className="text-lg">No open positions available at the moment.</p>
+              </div>
             ) : (
               availableJobs.map((job, index) => {
                 const isSelected = selectedJob?.id === job.id;
                 const isExpanded = expandedJobId === job.id;
-                
+
                 return (
-                  <Card 
-                    key={job.id} 
-                    interactive={true}
+                  <div
+                    key={job.id}
                     onClick={() => handleJobSelect(job)}
-                    style={{ animationDelay: `${index * 50}ms` }}
-                    className={`cursor-pointer p-0 overflow-hidden group shrink-0 animate-in slide-in-from-bottom-2 fade-in duration-500 fill-mode-both ${isSelected ? 'border-ink ring-1 ring-ink shadow-md' : ''}`}
+                    tabIndex={0}
+                    role="button"
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleJobSelect(job); }}
+                    className={`bg-white rounded-2xl border transition-all duration-200 cursor-pointer overflow-hidden group
+                      ${isSelected ? 'border-green-500 ring-2 ring-green-500/20 shadow-soft-lg' : 'border-slate-200 hover:border-green-300 hover:shadow-soft-lg hover:-translate-y-1 shadow-soft'}`}
                   >
-                    <div className={`p-[20px] transition-colors duration-300 ${isSelected ? 'bg-canvas-soft' : 'bg-canvas group-hover:bg-canvas-soft/50'}`}>
+                    <div className={`p-6 ${isSelected ? 'bg-green-50/40' : 'bg-white'}`}>
                       <div className="flex justify-between items-start mb-3">
-                        <h4 className={`text-[16px] font-medium font-sans transition-colors duration-300 ${isSelected ? 'text-ink' : 'text-body-strong group-hover:text-ink'}`}>
+                        <h4 className="text-xl font-extrabold text-slate-900 group-hover:text-green-700 transition-colors">
                           {job.title}
                         </h4>
                         <div className="flex items-center gap-3">
-                          {isSelected && <CheckCircle2 className="text-ink transition-transform duration-300" size={18} />}
-                          <button 
+                          {isSelected && <CheckCircle2 className="text-green-600 animate-fade-in" size={24} />}
+                          <button
                             onClick={(e) => toggleJobExpand(job.id, e)}
                             className="text-muted hover:text-ink transition-all duration-300 p-1 hover:bg-canvas rounded-full"
                           >
@@ -174,10 +206,10 @@ export default function CandidatePortal() {
                           </button>
                         </div>
                       </div>
-                      
-                      <div className="flex flex-wrap gap-4 text-[13px] text-body">
-                        <span className="flex items-center gap-1.5 transition-colors group-hover:text-ink">
-                          <MapPin size={14} className="text-muted-soft group-hover:text-muted transition-colors"/> Remote / Hybrid
+
+                      <div className="flex flex-wrap gap-3 text-sm font-bold">
+                        <span className="flex items-center gap-1.5 bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200">
+                          <MapPin size={16} className="text-slate-400"/> Remote / Hybrid
                         </span>
                         <span className="flex items-center gap-1.5 transition-colors group-hover:text-ink">
                           <Clock size={14} className="text-muted-soft group-hover:text-muted transition-colors"/> Full-time
@@ -185,19 +217,28 @@ export default function CandidatePortal() {
                       </div>
                     </div>
 
-                    <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? 'max-h-[500px] opacity-100 overflow-y-auto custom-scrollbar' : 'max-h-0 opacity-0'}`}>
-                      <div className="border-t border-hairline bg-canvas-soft p-[20px]">
-                        <h5 className="font-sans font-medium text-[14px] text-ink flex items-center gap-2 mb-2">
-                          <FileText size={14} className="text-muted" />
+                    {/* EXPANDABLE JOB DETAILS DRAWER */}
+                    {isExpanded && (
+                      <div className="border-t border-slate-100 bg-slate-50 p-6 animate-slide-down">
+                        <h5 className="font-bold text-slate-800 flex items-center gap-2 mb-3">
+                          <FileText size={18} className="text-green-600" />
                           About the Role
                         </h5>
-                        <div className="prose prose-sm prose-slate max-w-none text-[13px] text-body leading-[1.6]">
+                        <div className="prose-jd">
                           {job.raw_text ? (
-                            <p className="whitespace-pre-wrap">{job.raw_text}</p>
+                            <p>{job.raw_text}</p>
                           ) : (
                             <p className="italic text-muted-soft">Job description details are currently unavailable.</p>
                           )}
                         </div>
+                        {!isSelected && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleJobSelect(job); }}
+                            className="mt-6 w-full py-2.5 bg-green-100 hover:bg-green-200 text-green-800 font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
+                          >
+                            Apply for this Role <ChevronRight size={18} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </Card>
@@ -207,21 +248,25 @@ export default function CandidatePortal() {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: APPLICATION ZONE */}
-        <div className="md:col-span-5 h-full flex flex-col">
-          <div className="sticky top-[100px] transition-all duration-500">
-            <Card className="shadow-lg overflow-hidden transition-all duration-500">
-              <div className="mb-8">
-                <h3 className="font-display text-[32px] tracking-tight text-ink mb-2">Apply</h3>
-                <div className="h-[32px] flex items-center">
-                  {selectedJob ? (
-                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-canvas-soft border border-hairline text-body rounded-full text-[13px] font-medium transition-all duration-300">
-                      Applying for: <span className="font-bold text-ink">{selectedJob.title}</span>
-                    </div>
-                  ) : (
-                    <p className="text-muted text-[15px] transition-opacity duration-300">Select a role from the list to begin.</p>
-                  )}
+        {/* RIGHT COLUMN: APPLICATION ZONE (STICKY) */}
+        <div className="lg:col-span-5 relative">
+          <div className="card p-8 shadow-soft-lg sticky top-24">
+
+            <div className="mb-8">
+              <h3 className="text-2xl font-extrabold text-slate-900 mb-2">Quick Apply</h3>
+              {selectedJob ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm font-bold animate-fade-in">
+                  Applying for: <span className="font-extrabold">{selectedJob.title}</span>
                 </div>
+              ) : (
+                <p className="text-slate-500 text-sm">Select a role from the list to begin.</p>
+              )}
+            </div>
+
+            {error && (
+              <div className="mb-6 p-4 bg-red-50 text-red-700 text-sm rounded-xl border border-red-200 flex items-start gap-3 animate-fade-in">
+                <AlertCircle size={20} className="shrink-0 mt-0.5 text-red-500" />
+                <p>{error}</p>
               </div>
               
               {error && (
@@ -231,87 +276,96 @@ export default function CandidatePortal() {
                 </div>
               )}
 
-              {!isSuccess ? (
-                <form onSubmit={handleSubmit} className="flex flex-col gap-6 relative">
-                  
-                  {!selectedJob && (
-                    <div className="absolute inset-0 z-10 flex items-center justify-center rounded-xl backdrop-blur-sm bg-canvas/30 transition-opacity duration-300">
-                      <div className="bg-canvas border-2 border-hairline-strong text-ink px-8 py-4 rounded-full font-bold shadow-xl flex items-center gap-3 text-[15px] transform transition-transform hover:scale-105 animate-pulse-slow cursor-not-allowed">
-                        <Briefcase className="text-muted" size={20} />
-                        Select a job first
-                      </div>
+            {!isSuccess ? (
+              <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+
+                {!selectedJob && (
+                  <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] z-10 flex items-center justify-center rounded-2xl">
+                    <div className="bg-slate-900 text-white px-6 py-3 rounded-full font-bold shadow-soft-lg flex items-center gap-2 animate-bounce">
+                      <ChevronRight size={20} className="rotate-180" /> Select a job first
                     </div>
                   )}
 
-                  <div className={`space-y-4 transition-all duration-500 ${!selectedJob ? 'opacity-30 blur-[1px]' : 'opacity-100'}`}>
-                    <div className="hidden">
-                      <input type="text" value={candidateName} onChange={(e) => setCandidateName(e.target.value)} />
-                      <input type="email" value={candidateEmail} onChange={(e) => setCandidateEmail(e.target.value)} />
-                    </div>
+                <div className="space-y-4">
+                  {/* HIDDEN INPUTS FOR QUICK APPLY */}
+                  <div className="hidden">
+                    <input
+                      type="text"
+                      id="candidate-name"
+                      value={candidateName}
+                      onChange={(e) => setCandidateName(e.target.value)}
+                    />
+                    <input
+                      type="email"
+                      id="candidate-email"
+                      value={candidateEmail}
+                      onChange={(e) => setCandidateEmail(e.target.value)}
+                    />
+                  </div>
 
-                    <div>
-                      <label className="block text-[14px] font-medium text-ink mb-2">Upload Resume (PDF)</label>
-                      <div
-                        className={`border border-dashed rounded-xl p-8 flex flex-col items-center justify-center transition-all duration-200 group
-                          ${(!selectedJob || isSubmitting) ? 'opacity-50 cursor-not-allowed bg-canvas border-hairline' : 'cursor-pointer hover:bg-emerald-50 hover:border-emerald-500'}
-                          ${dragActive ? 'border-emerald-500 bg-emerald-50' : 'border-hairline-strong bg-surface-card'}`}
-                        onDragEnter={handleDrag} onDragOver={handleDrag} onDragLeave={handleDrag} onDrop={handleDrop}
-                        onClick={() => selectedJob && !isSubmitting && document.getElementById('resume-upload').click()}
-                      >
-                        <div className={`p-4 rounded-full mb-4 transition-colors ${dragActive || resumeFile ? 'bg-emerald-100 text-emerald-600 border border-emerald-200' : 'bg-canvas text-muted border border-transparent group-hover:text-emerald-500 group-hover:border-emerald-200'}`}>
-                          <UploadCloud size={24} />
-                        </div>
-                        <p className="text-[14px] text-ink font-medium text-center mb-1">
-                          Drag & drop your PDF here
-                        </p>
-                        <p className="text-[13px] text-muted text-center">
-                          or <span className="text-ink font-medium underline">browse files</span>
-                        </p>
-                        <input id="resume-upload" type="file" accept=".pdf" className="hidden" onChange={(e) => setResumeFile(e.target.files[0])} disabled={!selectedJob || isSubmitting} />
+                  <div>
+                    <label htmlFor="resume-upload" className="field-label">Upload Resume (PDF)</label>
+                    <div
+                      className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center transition-all duration-200 group
+                        ${(!selectedJob || isSubmitting) ? 'opacity-50 cursor-not-allowed bg-slate-50 border-slate-200' : 'cursor-pointer hover:bg-green-50/50 hover:border-green-400'}
+                        ${dragActive ? 'border-green-500 bg-green-50 scale-[1.02]' : 'border-slate-300'}`}
+                      onDragEnter={handleDrag} onDragOver={handleDrag} onDragLeave={handleDrag} onDrop={handleDrop}
+                      onClick={() => selectedJob && !isSubmitting && document.getElementById('resume-upload').click()}
+                    >
+                      <div className={`p-4 rounded-full mb-4 transition-colors ${dragActive || resumeFile ? 'bg-green-100 text-green-600' : 'bg-slate-100 text-slate-400 group-hover:bg-green-50 group-hover:text-green-500'}`}>
+                        <UploadCloud size={32} />
                       </div>
+                      <p className="text-sm text-slate-700 font-bold text-center mb-1">
+                        Drag & drop your PDF here
+                      </p>
+                      <p className="text-xs text-slate-500 text-center">
+                        or <span className="text-green-600 font-bold group-hover:underline">browse files</span>
+                      </p>
+                      <input id="resume-upload" type="file" accept=".pdf" className="hidden" onChange={(e) => setResumeFile(e.target.files[0])} disabled={!selectedJob || isSubmitting} />
                     </div>
 
-                    {resumeFile && (
-                      <div className="bg-canvas-soft p-4 rounded-md border border-hairline text-[14px] text-ink flex items-center justify-between">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <FileText size={18} className="shrink-0 text-muted" />
-                          <span className="truncate font-medium">{resumeFile.name}</span>
-                        </div>
-                        {!isSubmitting && (
-                          <button type="button" onClick={() => setResumeFile(null)} className="text-muted hover:text-ink p-1 transition-colors ml-2">
-                            <X size={16} />
-                          </button>
-                        )}
+                  {resumeFile && (
+                    <div className="bg-green-50 p-4 rounded-xl border border-green-200 text-sm text-green-800 flex items-center justify-between shadow-soft animate-fade-in">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <FileText size={20} className="shrink-0 text-green-600" />
+                        <span className="truncate font-bold">{resumeFile.name}</span>
                       </div>
                     )}
                   </div>
 
-                  <Button 
-                    type="submit" 
-                    disabled={!selectedJob || !resumeFile || isSubmitting}
-                    className="w-full mt-4 h-[48px]"
-                  >
-                    {isSubmitting ? "Evaluating..." : "Submit Application"}
-                  </Button>
-                </form>
-              ) : (
-                <div className="w-full flex flex-col items-center justify-center text-center py-12 px-6 animate-in fade-in zoom-in duration-500">
-                  <div className="relative mb-8 group">
-                    <div className="absolute inset-0 bg-[#10b981]/20 rounded-full blur-xl animate-pulse"></div>
-                    <div className="w-20 h-20 bg-[#10b981]/10 border-2 border-[#10b981]/30 rounded-full flex items-center justify-center relative z-10 shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12 cursor-default">
-                      <CheckCircle2 className="text-[#10b981]" size={40} strokeWidth={2.5} />
-                    </div>
-                  </div>
-                  <h4 className="text-[32px] font-display text-ink mb-4 tracking-tight animate-in slide-in-from-bottom-2 duration-500 delay-100">Application Sent!</h4>
-                  <p className="w-full max-w-md mx-auto text-body text-[16px] mb-10 leading-relaxed text-center animate-in slide-in-from-bottom-2 duration-500 delay-200">
-                    Our AI agent has successfully screened your profile. The HR team is now reviewing your personalized assessment.
-                  </p>
-                  <Button variant="outline" onClick={resetForm} className="px-8 py-3 rounded-full hover:shadow-md hover:-translate-y-0.5 transition-all animate-in slide-in-from-bottom-2 duration-500 delay-300">
-                    Apply to another role
-                  </Button>
+                <button
+                  type="submit"
+                  disabled={!selectedJob || !resumeFile || isSubmitting}
+                  className="btn-dark btn-lg w-full mt-4"
+                >
+                  {isSubmitting ? (
+                     <span className="flex items-center gap-3">
+                       <span className="animate-spin rounded-full h-5 w-5 border-2 border-slate-500 border-t-white"></span>
+                       AI Agents Evaluating...
+                     </span>
+                  ) : (
+                    <>Submit Application <ChevronRight size={20} /></>
+                  )}
+                </button>
+              </form>
+            ) : (
+              // SUCCESS STATE
+              <div className="text-center py-12 animate-zoom-in">
+                <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+                  <CheckCircle2 className="text-green-600" size={48} />
                 </div>
-              )}
-            </Card>
+                <h4 className="text-2xl font-extrabold text-slate-900 mb-3">Application Sent!</h4>
+                <p className="text-slate-600 mb-8 max-w-sm mx-auto leading-relaxed">
+                  Our AI agents have screened your profile. The HR team is reviewing your results right now.
+                </p>
+                <button
+                  onClick={resetForm}
+                  className="btn-secondary btn-md"
+                >
+                  Apply to another role
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
