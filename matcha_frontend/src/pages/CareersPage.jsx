@@ -1,307 +1,164 @@
-import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
-import { Briefcase, MapPin, Clock, ChevronDown, ChevronUp, FileText, ChevronRight, Edit2, X } from 'lucide-react';
-import { useUser, useClerk, useAuth } from '@clerk/clerk-react';
-import { useNavigate } from 'react-router-dom';
-import { TopNav } from '../components/TopNav';
-import { Footer } from '../components/Footer';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useClerk, useUser } from '@clerk/clerk-react';
+import { ArrowLeft } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { api, errorMessage, useApi } from '../api';
+import UploadJDModal from '../components/UploadJDModal';
 import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
+import FileInput from '../components/ui/FileInput';
+import { ConfirmModal } from '../components/ui/Modal';
+import { ErrorNote, Loading } from '../components/ui/Status';
 import { TextInput } from '../components/ui/TextInput';
+import { useProfile } from '../profile';
+import { revealTop } from '../reveal';
 
-/* ------------------------------------------------------------------ */
-/*  useInView — lightweight intersection observer for scroll reveals  */
-/* ------------------------------------------------------------------ */
-function useInView(options = {}) {
-  const ref = useRef(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          observer.unobserve(el);
-        }
-      },
-      { threshold: 0.12, ...options }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return [ref, inView];
-}
-
-/* ------------------------------------------------------------------ */
-/*  Animated Job Card Wrapper                                         */
-/* ------------------------------------------------------------------ */
-function AnimatedJobCard({ children, delay = 0 }) {
-  const [ref, inView] = useInView();
-  return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ease-out fill-mode-both ${
-        inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
-      }`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
-}
+const day = (date) => new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export default function CareersPage() {
-  const [availableJobs, setAvailableJobs] = useState([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedJobId, setExpandedJobId] = useState(null);
-  const [editingJob, setEditingJob] = useState(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editRawText, setEditRawText] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  
-  const { isSignedIn, user } = useUser();
-  const { openSignIn } = useClerk();
-  const { getToken } = useAuth();
-  const navigate = useNavigate();
+  const { data: jobs, error, reload, setData } = useApi('/get-jds/');
+  const { isHr } = useProfile();
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState('');
+  const [modal, setModal] = useState(null); // 'new', 'edit' or 'delete'
 
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (jobs || []).filter((job) => {
+    const text = `${job.title} ${job.raw_text}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+  const chosenId = Number(params.get('job'));
+  const selected = (jobs || []).find((job) => job.id === chosenId);
+
+  // Wide screens have room next to the list, so open the newest role there instead of leaving it empty.
+  const firstId = jobs?.[0]?.id;
   useEffect(() => {
-    const fetchJobs = async () => {
-      try {
-        const response = await axios.get(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/get-jds/`);
-        setAvailableJobs(response.data);
-      } catch (err) {
-        console.error("Failed to fetch jobs:", err);
-      }
-    };
-    fetchJobs();
-  }, []);
+    if (firstId && !chosenId && window.matchMedia('(min-width: 64rem)').matches) setParams({ job: firstId }, { replace: true });
+  }, [firstId, chosenId, setParams]);
 
-  const toggleJobExpand = (jobId, e) => {
-    e.stopPropagation();
-    setExpandedJobId(expandedJobId === jobId ? null : jobId);
+  const deleteJob = async () => {
+    await api.delete(`/delete-jd/${selected.id}/`);
+    setData((old) => old.filter((job) => job.id !== selected.id));
+    setParams({});
+    toast.success('Job deleted');
   };
-
-  const handleDelete = async (jobId, e) => {
-    e.stopPropagation();
-    if (window.confirm("Are you sure you want to delete this Job Description and all its candidates?")) {
-      try {
-        const token = await getToken();
-        await axios.delete(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/delete-jd/${jobId}/`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setAvailableJobs(prev => prev.filter(j => j.id !== jobId));
-      } catch (err) {
-        console.error("Failed to delete job:", err);
-        alert("Failed to delete the job description.");
-      }
-    }
-  };
-
-  const handleEditClick = (job, e) => {
-    e.stopPropagation();
-    setEditingJob(job);
-    setEditTitle(job.title);
-    setEditRawText(job.raw_text || '');
-  };
-
-  const handleEditSave = async (e) => {
-    e.preventDefault();
-    setIsSaving(true);
-    try {
-      const token = await getToken();
-      await axios.put(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/edit-jd/${editingJob.id}/`, 
-        { title: editTitle, raw_text: editRawText },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      
-      setAvailableJobs(prev => prev.map(j => 
-        j.id === editingJob.id ? { ...j, title: editTitle, raw_text: editRawText } : j
-      ));
-      setEditingJob(null);
-    } catch (err) {
-      console.error("Failed to edit job:", err);
-      alert("Failed to edit job description. Please try again.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleApply = (jobId) => {
-    localStorage.setItem('intended_job_id', jobId);
-    if (isSignedIn) {
-      navigate('/candidate');
-    } else {
-      openSignIn({ afterSignInUrl: '/candidate', afterSignUpUrl: '/candidate' });
-    }
-  };
-
-  const filteredJobs = availableJobs.filter(job => 
-    job.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    (job.raw_text && job.raw_text.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col font-sans text-ink relative overflow-hidden">
-      {/* Peach Orb Atmospheric Background */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[radial-gradient(circle_at_center,_var(--color-gradient-peach)_0%,_transparent_60%)] opacity-30 mix-blend-multiply filter blur-3xl animate-pulse-slow pointer-events-none translate-x-1/4 -translate-y-1/4 z-0"></div>
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:py-12">
+      <div className={`flex-wrap items-end justify-between gap-4 ${selected ? 'hidden lg:flex' : 'flex'}`}>
+        <h1 className="text-4xl leading-tight sm:text-5xl">Open roles</h1>
+        {isHr && <Button onClick={() => setModal('new')}>Post a job</Button>}
+      </div>
 
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <TopNav />
+      {error && <ErrorNote className="mt-8" onRetry={reload}>{error}</ErrorNote>}
+      {!jobs && !error && <Loading label="Loading open roles" />}
+      {jobs?.length === 0 && <p className="mt-8 text-lg text-muted">No roles are open right now. New ones appear here as soon as they’re posted.</p>}
 
-        <main className="max-w-5xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-[96px] pt-[50px] flex-1">
-          <div className="mb-8 w-full">
-            <TextInput
-              placeholder="Search open positions..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-[16px] py-3 shadow-sm"
-            />
-          </div>
-        <div className="flex flex-col gap-4">
-          {filteredJobs.length === 0 ? (
-            <Card className="text-center flex flex-col items-center py-[48px]">
-              <Briefcase size={40} className="text-muted-soft mb-4" />
-              <p className="text-body font-sans text-[16px]">No open positions available at the moment.</p>
-            </Card>
-          ) : (
-            filteredJobs.map((job, index) => {
-              const isExpanded = expandedJobId === job.id;
-              const visualId = filteredJobs.length - index;
-              
-              return (
-                <AnimatedJobCard key={job.id} delay={visualId * 100}>
-                  <Card 
-                    interactive={true}
-                    className="cursor-pointer group p-0 overflow-hidden" 
-                    onClick={(e) => toggleJobExpand(job.id, e)}
+      {jobs?.length > 0 && (
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[22rem_1fr] lg:gap-14">
+          <div className={selected ? 'hidden lg:block' : ''}>
+            <TextInput label="Search roles or skills" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="For example, Python" />
+            <ul className="mt-5 border-b border-line">
+              {shown.map((job) => (
+                <li key={job.id}>
+                  <Link
+                    to={`?job=${job.id}`}
+                    aria-current={job === selected ? 'true' : undefined}
+                    className={`block border-t border-line py-3.5 ${job === selected ? 'bg-foam px-4 shadow-[inset_4px_0_0_var(--color-leaf)]' : 'hover:bg-foam hover:px-4'}`}
                   >
-                    <div className="p-[24px]">
-                    <div className="flex justify-between items-start mb-3">
-                      <h4 className="text-[20px] font-medium font-sans text-ink flex items-center gap-3">
-                        <span className="text-[12px] font-semibold tracking-[0.96px] uppercase bg-canvas-soft text-muted px-2 py-1 rounded-[4px] border border-hairline-soft">#{visualId}</span>
-                        {job.title}
-                      </h4>
-                      <div className="flex items-center gap-2">
-                        {user?.publicMetadata?.role === 'hr' && (
-                          <>
-                            <button 
-                              onClick={(e) => handleEditClick(job, e)}
-                              className="text-[13px] font-medium text-muted hover:text-ink transition-colors flex items-center gap-1 bg-canvas-soft px-3 py-1 rounded-pill"
-                            >
-                              <Edit2 size={14} /> Edit
-                            </button>
-                            <button 
-                              onClick={(e) => handleDelete(job.id, e)}
-                              className="text-[13px] font-medium text-red-600 hover:text-red-700 transition-colors bg-red-50 px-3 py-1 rounded-pill"
-                            >
-                              Delete
-                            </button>
-                          </>
-                        )}
-                        <button className="text-muted group-hover:text-ink transition-colors ml-2">
-                          {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                        </button>
-                      </div>
-                    </div>
-                    
-                    <div className="flex flex-wrap gap-4 text-[14px] text-body">
-                      <span className="flex items-center gap-1.5">
-                        <MapPin size={16} className="text-muted-soft"/> Remote / Hybrid
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <Clock size={16} className="text-muted-soft"/> Full-time
-                      </span>
-                    </div>
-                  </div>
+                    <span className="block text-lg font-semibold leading-snug">{job.title}</span>
+                    <span className="text-sm text-muted">Posted {day(job.created_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {!shown.length && <p className="mt-4 text-muted">No role mentions “{query}”. Try a broader word.</p>}
+          </div>
 
-                  {isExpanded && (
-                    <div className="border-t border-hairline bg-canvas-soft p-[24px]">
-                      <h5 className="font-sans font-medium text-[16px] text-ink flex items-center gap-2 mb-4">
-                        <FileText size={18} className="text-muted" />
-                        About the Role
-                      </h5>
-                      <div className="prose prose-sm prose-slate max-w-none mb-6">
-                        {job.raw_text ? (
-                          <p className="whitespace-pre-wrap text-[15px] leading-[1.6] text-body">{job.raw_text}</p>
-                        ) : (
-                          <p className="text-muted-soft italic text-[15px]">Job description details are currently unavailable.</p>
-                        )}
-                      </div>
-                      <Button 
-                        onClick={(e) => { e.stopPropagation(); handleApply(job.id); }}
-                        className="w-full"
-                      >
-                        Apply for this Role
-                      </Button>
-                    </div>
-                  )}
-                  </Card>
-                </AnimatedJobCard>
-              );
-            })
+          {selected ? (
+            <article key={selected.id} ref={revealTop} className="min-w-0 scroll-mt-6">
+              <Button as={Link} variant="quiet" to="/careers" className="mb-6 lg:hidden!"><ArrowLeft size={18} aria-hidden="true" />All roles</Button>
+              <h2 className="text-3xl leading-tight sm:text-4xl">{selected.title}</h2>
+              <p className="mt-2 text-muted">Posted {day(selected.created_at)}</p>
+              {isHr && (
+                <div className="mt-4 flex gap-6">
+                  <Button variant="quiet" onClick={() => setModal('edit')}>Edit</Button>
+                  <Button variant="quietDanger" onClick={() => setModal('delete')}>Delete</Button>
+                </div>
+              )}
+              <p className="mt-8 max-w-[68ch] whitespace-pre-line break-words leading-relaxed">{selected.raw_text}</p>
+              <ApplyForm job={selected} />
+            </article>
+          ) : (
+            <p className="hidden pt-9 text-lg text-muted lg:block">Pick a role to read about it and apply.</p>
           )}
         </div>
-      </main>
-
-      <Footer />
-
-      {/* Edit JD Modal */}
-      {editingJob && (
-        <div className="fixed inset-0 bg-surface-dark/40 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-2xl relative animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="font-display text-3xl font-light text-ink">Edit Job Description</h2>
-              <button onClick={() => setEditingJob(null)} className="p-2 text-muted hover:text-ink transition-colors rounded-full hover:bg-canvas-soft"><X size={20} /></button>
-            </div>
-            
-            <form onSubmit={handleEditSave} className="flex flex-col gap-6">
-              <div>
-                <label className="block font-sans text-[15px] font-medium text-ink mb-2">Job Title</label>
-                <TextInput 
-                  required
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block font-sans text-[15px] font-medium text-ink mb-2">Raw Job Description Text</label>
-                <textarea 
-                  required
-                  className="w-full p-4 border border-hairline-strong rounded-[8px] h-[300px] resize-none focus:outline-none focus:border-[2px] focus:border-ink transition-all text-[15px] leading-[1.6] bg-surface-card text-ink font-sans"
-                  value={editRawText}
-                  onChange={(e) => setEditRawText(e.target.value)}
-                />
-                <p className="text-[13px] text-muted mt-2">
-                  Saving this will automatically re-train the AI agent with the new description. Existing evaluations will not be re-scored.
-                </p>
-              </div>
-
-              <div className="flex gap-4 w-full mt-2">
-                <Button 
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditingJob(null)}
-                  className="flex-1"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  type="submit"
-                  disabled={isSaving}
-                  className="flex-1"
-                >
-                  {isSaving ? "Updating AI Agent..." : "Save & Sync with AI"}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </div>
       )}
-      </div>
-    </div>
+
+      {(modal === 'new' || modal === 'edit') && <UploadJDModal job={modal === 'edit' ? selected : null} onClose={() => setModal(null)} onSaved={reload} />}
+      {modal === 'delete' && (
+        <ConfirmModal title={`Delete “${selected.title}”?`} action="Delete job" onConfirm={deleteJob} onClose={() => setModal(null)}>
+          Every application to this job is deleted too. This can’t be undone.
+        </ConfirmModal>
+      )}
+    </main>
+  );
+}
+
+function ApplyForm({ job }) {
+  const { isLoaded, isSignedIn, user } = useUser();
+  const { openSignIn } = useClerk();
+  const [form, setForm] = useState({});
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [sent, setSent] = useState(false);
+
+  const name = form.name ?? user?.fullName ?? '';
+  const email = form.email ?? user?.primaryEmailAddress?.emailAddress ?? '';
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!file) return setError('Attach your resume as a PDF.');
+    setBusy(true);
+    setError(null);
+    const body = new FormData();
+    Object.entries({ jd_id: job.id, name, email, file }).forEach(([key, value]) => body.append(key, value));
+    try {
+      await api.post('/upload-resume/', body);
+      setSent(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section aria-labelledby="apply" className="mt-10 max-w-2xl bg-foam p-5 sm:p-8">
+      <h3 id="apply" className="text-2xl">{sent ? 'Application sent' : 'Apply for this role'}</h3>
+      {sent ? (
+        <div role="status">
+          <p className="mt-2 leading-relaxed text-muted">Your resume is being compared with the job now. The result appears in your applications, usually within a minute or two.</p>
+          <Button as={Link} to="/profile" className="mt-5">See your applications</Button>
+        </div>
+      ) : !isLoaded ? (
+        <Loading label="Checking your account" />
+      ) : !isSignedIn ? (
+        <>
+          <p className="mt-2 leading-relaxed text-muted">Sign in first, so only you can see or withdraw your application.</p>
+          <Button className="mt-5" onClick={() => openSignIn({ forceRedirectUrl: window.location.href, signUpForceRedirectUrl: window.location.href })}>Sign in to apply</Button>
+        </>
+      ) : (
+        <form onSubmit={submit} className="mt-5 space-y-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextInput label="Name" autoComplete="name" value={name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={255} />
+            <TextInput label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+          </div>
+          <FileInput label="Resume" file={file} onChange={(picked) => { setFile(picked); setError(null); }} />
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <Button type="submit" busy={busy}>Send application</Button>
+        </form>
+      )}
+    </section>
   );
 }

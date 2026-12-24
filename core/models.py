@@ -1,14 +1,21 @@
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 class UserProfile(models.Model):
     clerk_id = models.CharField(max_length=255, unique=True)
-    email = models.EmailField(unique=True)
+    # Only ever written from a source Clerk has verified (token claim or signed webhook). Never used to decide ownership.
+    email = models.EmailField(blank=True, default='')
     role = models.CharField(max_length=50, choices=[('candidate', 'Candidate'), ('hr', 'HR')])
     is_hr_approved = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    is_authenticated = True  # lets DRF's IsAuthenticated work with this as request.user
+
     def __str__(self):
-        return f"{self.email} ({self.role})"
+        return f"{self.email or self.clerk_id} ({self.role})"
+
+
 class JobDescription(models.Model):
     title = models.CharField(max_length=255)
     raw_text = models.TextField(help_text="Full text extracted from the JD PDF")
@@ -23,6 +30,9 @@ class Candidate(models.Model):
     # Link to the Job Description
     job_description = models.ForeignKey('JobDescription', on_delete=models.CASCADE)
     
+    # The signed-in account that applied. This, not the email, decides who can see or withdraw it.
+    applicant = models.ForeignKey(UserProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='applications')
+
     # Candidate details
     candidate_name = models.CharField(max_length=255)
     email = models.EmailField()
@@ -38,6 +48,12 @@ class Candidate(models.Model):
 
     def __str__(self):
         return f"{self.candidate_name} ({self.email})"
+
+
+@receiver(post_delete, sender=Candidate)
+def delete_resume_file(instance, **kwargs):
+    instance.resume_file.delete(save=False)  # Django keeps files when a row goes
+
 
 class EvaluationReport(models.Model):
     candidate = models.OneToOneField(
@@ -69,6 +85,8 @@ class InterviewSession(models.Model):
     ])
     transcript = models.TextField(blank=True, null=True)
     interview_score = models.IntegerField(blank=True, null=True)
+    started_at = models.DateTimeField(blank=True, null=True)
+    conversation_id = models.CharField(max_length=100, blank=True, null=True, unique=True)  # Beyond Presence call
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

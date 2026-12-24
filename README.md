@@ -1,194 +1,101 @@
-# Matcha AI
+# Matcha
 
-Matcha is an AI-powered resume and job description (JD) matching platform. It evaluates candidate resumes against job descriptions using Retrieval-Augmented Generation (RAG) and advanced AI agents. 
+Matcha compares a resume with a job description, scores it from 0 to 100, and marks which skills it found and which are missing. Shortlisted candidates get a link to a voice interview with an AI interviewer.
 
-## 📌 Project Status
+- **Backend:** Django REST API in `core/`, PostgreSQL in production, SQLite by default on your PC
+- **Frontend:** React, Vite and Tailwind in `matcha_frontend/`
+- **Outside services:** Clerk (sign-in), OpenRouter (scoring), Pinecone (job search index), Beyond Presence (interviews), Gmail (email)
 
-**Current State:** 
-- ✅ Resume parsing and JD matching algorithms are implemented.
-- ✅ The core backend (Django) and frontend (React/Vite) structure is established.
-- 🚧 The AI agents (`core/agents.py`) need further refinement.
-- 🚧 Additional frontend dashboards and views need to be added.
-- 🚧 General bug fixing and polishing are pending.
+## Run it on your PC
 
-**What all things are to be made:**
-- Refinement of the RAG (Retrieval-Augmented Generation) pipeline for resume evaluation.
-- Completing the HR and Candidate dashboards on the frontend.
-- Integrating user authentication flows with Clerk to the backend.
-- Full end-to-end integration of the AI evaluation results into the frontend UI.
+You need Python 3.10+ and Node.js 20.19+.
 
-## 🎉 Recent Updates
-- **AI Interview Integration (Beyond Presence AI)**: Integrated the Amrita AI agent via a seamless iframe implementation.
-- **Enhanced Proctoring Engine**: Calibrated head-turn and look-away heuristics to reduce false positives and improved TensorFlow video processing.
-- **Automated Interview Invitations**: Developed a Celery background task (`send_interview_email_task`) that sends beautifully styled HTML emails to candidates upon scheduling.
-- **HR Dashboard UI Refactor**: Transformed the HR Dashboard into a modern Master-Detail split layout (a left-hand candidate card list and a massive right-hand rich profile view) utilizing `react-hot-toast` for elegant notifications.
+> **Check `DATABASE_URL` in `.env` first.** If it points to the live database, everything below, `migrate` included, changes live data. Remove that line to use a local SQLite file.
 
-## 📂 File Structure
+Backend, from this folder:
 
-The project is structured into two main parts: the Django backend and the React frontend.
-
-```text
-matcha/
-├── matcha_backend/      # Django project settings and configuration
-├── core/                # Main Django application
-│   ├── agents.py        # AI logic, LangChain/OpenAI integrations
-│   ├── knowledge_base.py# Logic for RAG and vector embeddings
-│   ├── tasks.py         # Celery tasks for asynchronous processing
-│   ├── models.py        # Database models (SQLite)
-│   └── views.py         # API endpoints
-├── matcha_frontend/     # React frontend application (Vite + TailwindCSS)
-│   ├── src/
-│   │   ├── components/  # Reusable UI components
-│   │   └── pages/       # Dashboard and page layouts
-├── chroma_storage/      # Local vector database storage for RAG
-├── docker-compose.yml   # Docker configuration for Redis
-└── manage.py            # Django management script
+```bash
+python -m venv env
+.\env\Scripts\activate          # macOS/Linux: source env/bin/activate
+pip install -r requirements.txt
+copy .env.example .env          # skip this if you already have a .env. macOS/Linux: cp
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
 ```
 
-## 🏗 Architecture & Data Flow
+Frontend, in a second terminal. Put `VITE_CLERK_PUBLISHABLE_KEY=...` in `matcha_frontend/.env.local` first:
 
-```mermaid
-graph TD
-    %% Define Styles
-    classDef frontend fill:#61DAFB,stroke:#333,stroke-width:2px,color:black;
-    classDef backend fill:#092E20,stroke:#333,stroke-width:2px,color:white;
-    classDef async fill:#FF9900,stroke:#333,stroke-width:2px,color:black;
-    classDef ai fill:#9C27B0,stroke:#333,stroke-width:2px,color:white;
-    classDef db fill:#336791,stroke:#333,stroke-width:2px,color:white;
-
-    subgraph "Frontend Client (React/Vite)"
-        UI["React UI Components"]:::frontend
-        State["Redux Store"]:::frontend
-        Auth["Clerk Authentication"]:::frontend
-    end
-
-    subgraph "Django Backend Core"
-        API["Django REST API (views.py)"]:::backend
-        DB["SQLite Database (models.py)"]:::db
-    end
-
-    subgraph "Asynchronous Workers"
-        Broker["Redis Message Broker"]:::async
-        Worker["Celery Worker (tasks.py)"]:::async
-    end
-
-    subgraph "AI & RAG Engine"
-        Agent["LangChain Agents (agents.py)"]:::ai
-        VectorStore["ChromaDB Storage (knowledge_base.py)"]:::db
-        LLM["OpenAI API"]:::ai
-    end
-
-    %% Data Flow
-    Auth -.->|JWT Tokens| UI
-    UI <-->|Manage State| State
-    UI -->|HTTP Requests - Uploads and Fetch| API
-    API -->|CRUD Operations| DB
-    
-    API -->|Enqueue Task - JD or Resume| Broker
-    Broker -->|Consume Task| Worker
-    Worker -->|Trigger Evaluation| Agent
-    
-    Agent -->|Embed and Retrieve context| VectorStore
-    Agent -->|Send Prompt and Context| LLM
-    LLM -->|Return Match Results| Agent
-    
-    Agent -->|Save Evaluation Report| DB
+```bash
+cd matcha_frontend
+npm install
+npm run dev
 ```
 
-## 🛠 Tech Stack
+The site opens at http://localhost:5173 and talks to the backend at http://127.0.0.1:8000. Set `VITE_API_BASE_URL` to use another backend.
 
-**Frontend:**
-- **React (Vite)**
-- **Tailwind CSS**
-- **Redux Toolkit** (State Management)
-- **Clerk** (Authentication)
-- **DnD Kit** (Drag & Drop functionality)
+## Who can do what
 
-**Backend:**
-- **Django** & **Django REST Framework**
-- **Celery** (Background tasks)
-- **Redis** (Message broker for Celery via Docker)
-- **SQLite** (Database)
+| | Not signed in | Candidate | Approved hiring account |
+|---|---|---|---|
+| Read jobs | Yes | Yes | Yes |
+| Apply, follow and withdraw own applications | | Yes | Yes |
+| Post, edit and delete jobs | | | Yes |
+| See all candidates, resumes and scores, and send invitations | | | Yes |
 
-**AI Stack:**
-- **OpenAI API**
-- **ChromaDB** (Vector database for RAG)
-- **LangChain** (for AI agent orchestration)
+Every new account is a candidate. To give someone hiring access:
 
----
+1. They open **Hiring** on the site and press **Ask for hiring access**.
+2. You open `/admin/` on the backend, go to **User profiles**, tick **Is hr approved** and save.
 
-## 🚀 How to Run Locally
+An interview page has no sign-in: whoever has the link can open it.
 
-### Prerequisites
-- Python 3.10+
-- Node.js 18+
-- Docker & Docker Compose (for Redis)
+## How a resume is scored
 
-### 1. Backend Setup
+1. The candidate uploads a PDF with selectable text, up to 5 MB.
+2. The AI model scores it in the background. 85 or more is shortlisted, anything lower is marked not selected. The number is `SHORTLIST_THRESHOLD` in `core/tasks.py`.
+3. The candidate and all approved hiring accounts get an email.
 
-1. **Create and activate a virtual environment:**
-   ```bash
-   python -m venv env
-   # On Windows:
-   .\env\Scripts\activate
-   # On macOS/Linux:
-   source env/bin/activate
-   ```
+If the AI call fails, nobody is rejected or emailed. The candidate shows as **Scoring failed**, and **Score again** retries.
 
-2. **Install Python dependencies:**
-   *(Ensure you install the required packages. If a requirements.txt exists, run `pip install -r requirements.txt`. Otherwise install django, celery, redis, etc.)*
+Background work runs inside the web server, so a restart can interrupt it. To avoid that, set `REDIS_URL` (`docker-compose up -d` starts Redis) and run `celery -A matcha_backend worker -l info`, with `--pool=solo` on Windows.
 
-3. **Set up Environment Variables:**
-   Create a `.env` file in the root directory (where `manage.py` is) with your secrets:
-   ```env
-   OPENAI_API_KEY=your_openai_api_key_here
-   ```
+## Email
 
-4. **Start Redis (via Docker):**
-   ```bash
-   docker-compose up -d
-   ```
+`EMAIL_HOST_PASSWORD` must be a Gmail **App Password**, not the normal one. Test it with:
 
-5. **Run Database Migrations:**
-   ```bash
-   python manage.py migrate
-   ```
+```bash
+python manage.py sendtestemail you@example.com
+```
 
-6. **Start the Django Development Server:**
-   ```bash
-   python manage.py runserver
-   ```
+Render's free plan [blocks the ports Gmail needs](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports), so email from the live site needs a paid Render plan or an email service with a web API.
 
-7. **Start the Celery Worker (in a new terminal):**
-   ```bash
-   # Make sure your virtual environment is active!
-   # On Windows:
-   celery -A matcha_backend worker -l info --pool=solo
-   # On macOS/Linux:
-   celery -A matcha_backend worker -l info
-   ```
+## Put it live
 
-### 2. Frontend Setup
+**Backend on Render**
 
-1. **Navigate to the frontend directory (in a new terminal):**
-   ```bash
-   cd matcha_frontend
-   ```
+- Build command: `bash build.sh`. It also updates the database. With only `pip install`, new versions break on missing columns.
+- Start command: `gunicorn matcha_backend.wsgi`
+- Set everything from `.env.example`, always including `SECRET_KEY`. Don't set `DEBUG`.
+- Uploaded PDFs are lost on each deploy unless you add a disk. The text and score stay in the database.
 
-2. **Install Node modules:**
-   ```bash
-   npm install
-   ```
+**Frontend on Vercel**
 
-3. **Set up Environment Variables:**
-   Create a `.env.local` file in `matcha_frontend/` and add your Clerk publishable key:
-   ```env
-   VITE_CLERK_PUBLISHABLE_KEY=your_clerk_key_here
-   ```
+- Set `VITE_CLERK_PUBLISHABLE_KEY` and `VITE_API_BASE_URL` (the backend address, without `/api`).
 
-4. **Start the Vite Development Server:**
-   ```bash
-   npm run dev
-   ```
+**Clerk**
 
-The frontend will be available at `http://localhost:5173` and the backend API at `http://localhost:8000`.
+- Under **Sessions**, customise the session token with `{"email": "{{user.primary_email_address}}"}`. Hiring accounts get no email without it.
+- For welcome emails, add a webhook to `/api/clerk-webhook/` and put its secret in `CLERK_WEBHOOK_SECRET`.
+
+## Check your changes
+
+```bash
+python manage.py test core.tests
+cd matcha_frontend
+npm run lint
+node --test src/highlight.test.js
+npm run build
+```
+
+Tests need a database user that can create databases, so run them with SQLite rather than the live `DATABASE_URL`.

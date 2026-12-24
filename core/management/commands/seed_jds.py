@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from core.models import JobDescription
-from core.knowledge_base import jd_ingestion_pipeline
+from core.knowledge_base import ingest_job_description
 
 class Command(BaseCommand):
     help = 'Seeds the database and Pinecone with 10 dummy Job Descriptions'
@@ -62,14 +62,7 @@ class Command(BaseCommand):
             )
             
             # 2. Push to Pinecone Vector DB
-            collection_identifier = f"jd_collection_{record.id}"
-            jd_ingestion_pipeline.invoke({
-                "file_path": "",
-                "collection_name": collection_identifier,
-                "raw_text": jd['raw_text'],
-                "chunks": [],
-                "ingestion_status": ""
-            })
+            ingest_job_description(record.id, record.raw_text)
             self.stdout.write(self.style.SUCCESS(f"✓ Successfully seeded and vectorized JD #{record.id}"))
 
         self.stdout.write(self.style.SUCCESS("\n🎉 All 10 Dummy JDs successfully added!"))

@@ -1,14 +1,13 @@
-Django>=4.2
+Django>=5.0
 djangorestframework
 django-cors-headers
-PyJWT
+PyJWT>=2.8
 cryptography
 requests
 pypdf
-langchain
 langchain-pinecone
-langchain-community
 langchain-openai
+langchain-text-splitters
 langgraph
 pinecone
 python-dotenv
@@ -16,7 +15,6 @@ gunicorn
 whitenoise
 psycopg2-binary
 dj-database-url
-livekit-api
 svix
 celery
 redis

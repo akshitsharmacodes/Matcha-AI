@@ -1,10 +1,13 @@
-import React from 'react';
+const field = 'mt-1.5 block w-full rounded-md border border-[#8b978f] bg-paper px-3 py-2.5 text-base text-ink placeholder:text-muted';
 
-export const TextInput = ({ className = '', ...props }) => {
+/** A labelled input, or a textarea with `multiline`. */
+export function TextInput({ label, hint, multiline = false, className = '', ...props }) {
+  const Tag = multiline ? 'textarea' : 'input';
   return (
-    <input 
-      className={`bg-[#ffffff] text-[#0c0a09] font-sans text-[16px] rounded-[8px] px-[16px] py-[12px] h-[44px] border border-[#d6d3d1] focus:outline-none focus:border-[2px] focus:border-[#0c0a09] focus:px-[15px] focus:py-[11px] transition-all w-full ${className}`}
-      {...props}
-    />
+    <label className={`block font-semibold ${className}`}>
+      {label}
+      <Tag {...props} className={`${field} font-normal`} />
+      {hint && <span className="mt-1.5 block text-sm font-normal text-muted">{hint}</span>}
+    </label>
   );
-};
+}

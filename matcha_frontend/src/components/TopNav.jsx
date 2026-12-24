@@ -1,79 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
+import { UserButton, useClerk } from '@clerk/clerk-react';
+import { useProfile } from '../profile';
 import { Button } from './ui/Button';
-import { SignedIn, SignedOut, UserButton, useClerk, useUser } from '@clerk/clerk-react';
 
-export const TopNav = () => {
-  const { openSignIn } = useClerk();
-  const { user } = useUser();
-  const location = useLocation();
-  const [scrollProgress, setScrollProgress] = useState(0);
-  
-  const role = user?.publicMetadata?.role;
-  const isCandidatePage = location.pathname.startsWith('/candidate');
-  const isHRPage = location.pathname.startsWith('/hr');
+const linkStyle = ({ isActive }) =>
+  `py-1 font-semibold underline-offset-8 decoration-2 ${isActive ? 'underline decoration-matcha' : 'text-muted hover:text-ink'}`;
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const totalScroll = document.documentElement.scrollTop;
-      const windowHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-      const scroll = windowHeight === 0 ? 0 : totalScroll / windowHeight;
-      setScrollProgress(scroll);
-    }
-    
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
+export function Wordmark() {
   return (
-    <>
-      {/* Placeholder to prevent layout shift */}
-      <div className="h-20 w-full shrink-0"></div>
-      
-      {/* Floating Navbar Wrapper */}
-      <div className="fixed top-4 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
-        <nav className="pointer-events-auto w-full max-w-5xl h-14 bg-white/70 backdrop-blur-xl border border-slate-200/60 shadow-lg rounded-full flex items-center justify-between px-6 relative overflow-hidden animate-in slide-in-from-top-4 fade-in duration-700">
-          
-          {/* Scroll Progress Bar */}
-          <div 
-            className="absolute top-0 left-0 h-[3px] bg-emerald-500 rounded-full transition-all duration-150 ease-out z-50"
-            style={{ width: `${scrollProgress * 100}%` }}
-          />
-
-          <div className="flex items-center gap-8 z-10">
-            <Link to="/" className="font-display text-xl tracking-tight font-bold text-slate-900">Matcha AI</Link>
-            <div className="hidden md:flex items-center gap-6">
-              <Link to="/careers" className="font-sans text-[14px] font-medium text-slate-600 hover:text-emerald-600 transition-colors">Careers</Link>
-              
-              <SignedIn>
-                {!isHRPage && !isCandidatePage && (
-                  <Link to={role === 'hr' ? '/hr' : '/candidate'} className="font-sans text-[14px] font-medium text-slate-600 hover:text-emerald-600 transition-colors">Dashboard</Link>
-                )}
-                {isHRPage && (
-                  <Link to="/candidate" className="font-sans text-[14px] font-medium text-slate-600 hover:text-emerald-600 transition-colors">Candidate Portal</Link>
-                )}
-                {isCandidatePage && role === 'hr' && (
-                  <Link to="/hr" className="font-sans text-[14px] font-medium text-slate-600 hover:text-emerald-600 transition-colors">HR Dashboard</Link>
-                )}
-              </SignedIn>
-            </div>
-          </div>
-          <div className="flex items-center gap-4 z-10">
-            <Link to="/profile" className="font-sans text-[14px] font-medium text-slate-600 hover:text-emerald-600 transition-colors">Profile</Link>
-            <SignedOut>
-              <Button variant="primary" onClick={() => openSignIn()} className="text-sm px-4 py-1.5 h-[32px]">Sign In</Button>
-            </SignedOut>
-            <SignedIn>
-              <div className="flex items-center gap-3">
-                {role === 'hr' && (
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full uppercase tracking-widest">HR</span>
-                )}
-                <UserButton userProfileUrl="/profile" appearance={{ elements: { userButtonAvatarBox: "w-8 h-8" } }} />
-              </div>
-            </SignedIn>
-          </div>
-        </nav>
-      </div>
-    </>
+    <Link to="/" aria-label="Matcha home" className="font-wide text-2xl font-bold tracking-tight">
+      <mark className="mx-0 px-[0.15em]">match</mark>a
+    </Link>
   );
-};
+}
+
+export function TopNav() {
+  const { status, isHr } = useProfile();
+  const { openSignIn } = useClerk();
+  return (
+    <header className="border-b border-line bg-paper">
+      <nav aria-label="Main" className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3 sm:gap-x-8 sm:px-6">
+        <Wordmark />
+        <div className="order-last flex w-full gap-6 sm:order-none sm:ml-4 sm:w-auto sm:flex-1 sm:gap-8">
+          <NavLink to="/careers" className={linkStyle}>Open roles</NavLink>
+          {status !== 'signedOut' && <NavLink to="/profile" className={linkStyle}>Your applications</NavLink>}
+          <NavLink to="/hr" className={linkStyle}>{isHr ? 'Candidates' : 'Hiring'}</NavLink>
+        </div>
+        <div className="ml-auto flex min-h-10 items-center">
+          {status === 'signedOut' ? <Button onClick={() => openSignIn()}>Sign in</Button> : <UserButton />}
+        </div>
+      </nav>
+    </header>
+  );
+}
