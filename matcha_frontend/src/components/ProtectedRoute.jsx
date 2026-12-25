@@ -1,73 +1,74 @@
-import React, { useState, useEffect } from 'react';
-import { useUser, RedirectToSignIn } from '@clerk/clerk-react';
-import { Navigate } from 'react-router-dom';
-import axios from 'axios';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useClerk } from '@clerk/clerk-react';
+import toast from 'react-hot-toast';
+import { errorMessage } from '../api';
+import { useProfile } from '../profile';
+import PageMessage from './PageMessage';
+import { Button } from './ui/Button';
+import { ErrorNote, Loading } from './ui/Status';
 
-export default function ProtectedRoute({ children, allowedRoles }) {
-  const { isLoaded, isSignedIn, user } = useUser();
-  const [backendProfile, setBackendProfile] = useState(null);
-  const [isChecking, setIsChecking] = useState(true);
+/** Shows the page only to people allowed to see it, and tells everyone else what to do. The server checks again. */
+export default function ProtectedRoute({ hrOnly = false, children }) {
+  const { status, isHr, error, retry } = useProfile();
+  const { openSignIn } = useClerk();
 
-  useEffect(() => {
-    if (isSignedIn && user) {
-      axios.get(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/get-user/${user.id}/`)
-        .then(res => {
-          setBackendProfile(res.data);
-          setIsChecking(false);
-        })
-        .catch(err => {
-          console.error("Failed to fetch backend profile in ProtectedRoute", err);
-          setIsChecking(false);
-        });
-    } else if (isLoaded && !isSignedIn) {
-      setIsChecking(false);
+  if (status === 'loading' || status === 'error') {
+    return (
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        {status === 'loading' ? <Loading label="Loading your account" /> : <ErrorNote onRetry={retry}>{error}</ErrorNote>}
+      </main>
+    );
+  }
+  if (status === 'signedOut') {
+    return (
+      <PageMessage
+        title={hrOnly ? 'Sign in to hire with Matcha' : 'Sign in to see your applications'}
+        actions={<Button onClick={() => openSignIn({ forceRedirectUrl: window.location.href, signUpForceRedirectUrl: window.location.href })}>Sign in</Button>}
+      >
+        {hrOnly
+          ? 'After you sign in, you can ask for hiring access. An admin approves each request.'
+          : 'You can follow each application here and withdraw it at any time.'}
+      </PageMessage>
+    );
+  }
+  return hrOnly && !isHr ? <HiringAccess /> : children;
+}
+
+function HiringAccess() {
+  const { profile, setRole, retry } = useProfile();
+  const [busy, setBusy] = useState(false);
+  const pending = profile.role === 'hr';
+
+  const change = async (role) => {
+    setBusy(true);
+    try {
+      await setRole(role);
+    } catch (err) {
+      toast.error(errorMessage(err));
     }
-  }, [isLoaded, isSignedIn, user]);
+    setBusy(false);
+  };
 
-  if (!isLoaded || isChecking) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/80 backdrop-blur-sm animate-in fade-in duration-500 font-sans">
-        <div className="flex flex-col items-center gap-4 bg-surface-card p-8 rounded-3xl shadow-xl border border-hairline/50">
-          <div className="relative">
-            <div className="absolute inset-0 border-4 border-emerald-500/20 rounded-full"></div>
-            <div className="animate-spin rounded-full h-14 w-14 border-4 border-transparent border-t-emerald-500 relative z-10"></div>
-          </div>
-          <p className="text-ink font-medium text-[15px] animate-pulse">Loading workspace...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isSignedIn) {
-    return <RedirectToSignIn />;
-  }
-
-  if (!backendProfile) {
-    // They are signed into Clerk but no backend profile exists.
-    // Send them back to landing page to sync.
-    return <Navigate to="/" replace />;
-  }
-
-  const userRole = backendProfile.role;
-  const isHrApproved = backendProfile.is_hr_approved;
-
-  if (allowedRoles && !allowedRoles.includes(userRole)) {
-    return <Navigate to="/" replace />;
-  }
-
-  if (userRole === 'hr' && !isHrApproved) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas p-4 font-sans">
-        <div className="bg-surface-card p-8 rounded-2xl shadow-xl max-w-md text-center border border-hairline">
-          <h2 className="text-[24px] font-display font-bold text-ink mb-4 tracking-tight">Pending Validation</h2>
-          <p className="text-[15px] text-body mb-6 leading-relaxed">
-            Your HR account is pending admin approval. Please wait until your credentials are validated.
-          </p>
-          <a href="/" className="text-ink font-bold hover:opacity-80 transition-opacity underline">Return to Home</a>
-        </div>
-      </div>
-    );
-  }
-
-  return children;
+  return pending ? (
+    <PageMessage
+      title="Your request is waiting for approval"
+      actions={<>
+        <Button onClick={retry}>Check again</Button>
+        <Button variant="quiet" busy={busy} onClick={() => change('candidate')}>Cancel request</Button>
+      </>}
+    >
+      An admin has to approve hiring access before you can see candidates. You can still apply for roles in the meantime.
+    </PageMessage>
+  ) : (
+    <PageMessage
+      title="This page is for hiring teams"
+      actions={<>
+        <Button busy={busy} onClick={() => change('hr')}>Ask for hiring access</Button>
+        <Button as={Link} variant="quiet" to="/careers">See open roles</Button>
+      </>}
+    >
+      Hiring access lets you post jobs, read resumes and invite people to interviews. An admin approves each request.
+    </PageMessage>
+  );
 }

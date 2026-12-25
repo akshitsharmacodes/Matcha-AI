@@ -1,24 +1,23 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App.jsx';
-import './index.css';
 import { ClerkProvider } from '@clerk/clerk-react';
+import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary';
+import './index.css';
 
-// # 1. Fetch the hidden key from your .env.local file
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-
-// # 2. Add a safety guard to prevent the app from crashing silently if the key is missing
 if (!PUBLISHABLE_KEY) {
-  throw new Error(
-    "Security Fault: Missing Clerk Publishable Key. Please check your .env.local file configuration."
-  );
+  throw new Error('VITE_CLERK_PUBLISHABLE_KEY is missing. Add it to matcha_frontend/.env.local.');
 }
 
-// # 3. Mount the application tree inside the Clerk Provider matrix
+const appearance = {
+  variables: { colorPrimary: '#1f3d2b', colorText: '#16211b', borderRadius: '6px', fontFamily: 'Archivo, system-ui, sans-serif' },
+};
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <ClerkProvider publishableKey={PUBLISHABLE_KEY}>
-      <App />
+    <ClerkProvider publishableKey={PUBLISHABLE_KEY} appearance={appearance} afterSignOutUrl="/">
+      <ErrorBoundary><App /></ErrorBoundary>
     </ClerkProvider>
   </React.StrictMode>
 );

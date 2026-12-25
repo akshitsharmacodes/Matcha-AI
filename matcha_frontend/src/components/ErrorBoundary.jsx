@@ -1,24 +1,24 @@
-import React from "react";
+import { Component } from 'react';
+import PageMessage from './PageMessage';
+import { Button } from './ui/Button';
 
-export default class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
+export default class ErrorBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
 
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+  componentDidCatch(error, info) {
+    console.error(error, info);
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div style={{ padding: 20, color: "red", backgroundColor: "black", minHeight: "100vh" }}>
-          <h1>Something went wrong.</h1>
-          <pre>{this.state.error?.toString()}</pre>
-        </div>
-      );
-    }
-    return this.props.children;
+    if (!this.state.failed) return this.props.children;
+    return (
+      <PageMessage title="This page stopped working" actions={<Button onClick={() => window.location.reload()}>Reload the page</Button>}>
+        Reloading usually fixes it. Anything you already submitted is saved.
+      </PageMessage>
+    );
   }
 }

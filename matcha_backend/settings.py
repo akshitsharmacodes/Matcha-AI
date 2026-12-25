@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 import dj_database_url
+from django.core.management.utils import get_random_secret_key
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -24,11 +25,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-bb3-5-cjus8b!a1xlp+7gej5+wrqkev)&fri*dh$f-4bs$czax'
+# Render sets RENDER=true, so a deploy is never in debug mode unless DEBUG=True is set on purpose.
+DEBUG = os.environ.get('DEBUG', 'False' if 'RENDER' in os.environ else 'True') == 'True'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+# shortcut: without SECRET_KEY, a restart signs admins out; set SECRET_KEY before running more than one worker.
+SECRET_KEY = os.environ.get('SECRET_KEY') or get_random_secret_key()
 
 ALLOWED_HOSTS = ['*']  # In production, restrict to your Heroku domains
 CSRF_TRUSTED_ORIGINS = ['https://*.ngrok-free.dev', 'https://*.ngrok-free.app', 'https://*.onrender.com', 'https://*.vercel.app']
@@ -131,7 +132,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+WHITENOISE_USE_FINDERS = True  # the admin keeps its styles even when a deploy skips collectstatic
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -139,9 +140,17 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Clerk Authentication Settings
-CLERK_JWKS_URL = 'https://intent-cricket-11.clerk.accounts.dev/.well-known/jwks.json'
+CLERK_JWKS_URL = os.environ.get('CLERK_JWKS_URL', 'https://intent-cricket-11.clerk.accounts.dev/.well-known/jwks.json')
 CLERK_WEBHOOK_SECRET = os.environ.get('CLERK_WEBHOOK_SECRET', '')
 
+# Every endpoint needs a signed-in user unless the view says otherwise.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['core.authentication.ClerkJWTAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+}
+
+# Used for links in emails.
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'https://matcha-ai-five.vercel.app').rstrip('/')
 
 
 # Allow React local development servers to access this backend
@@ -157,9 +166,10 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10  # a blocked mail port must not hang a request
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = 'gentleakshit@gmail.com'
+DEFAULT_FROM_EMAIL = f'Matcha <{EMAIL_HOST_USER}>' if EMAIL_HOST_USER else 'webmaster@localhost'
 
 # Media Settings
 MEDIA_URL = '/media/'
@@ -168,6 +178,7 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
 
 # Celery Configuration
-CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+# Without REDIS_URL, background work runs in a thread (see core/tasks.py: run_in_background).
+CELERY_BROKER_URL = os.environ.get('REDIS_URL')
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'

@@ -1,106 +1,76 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: 'EB Garamond', serif;
-  --font-sans: 'Inter', sans-serif;
-  
-  --color-ink: #0f172a;
-  --color-primary: #334155;
-  --color-primary-active: #0f172a;
-  --color-body: #64748b;
-  --color-body-strong: #475569;
-  --color-muted: #94a3b8;
-  --color-muted-soft: #cbd5e1;
-  
-  --color-hairline: #e2e8f0;
-  --color-hairline-soft: #f1f5f9;
-  --color-hairline-strong: #cbd5e1;
-  
-  --color-canvas: #f8fafc;
-  --color-canvas-soft: #f1f5f9;
-  --color-canvas-deep: #0f172a;
-  
-  --color-surface-card: #ffffff;
-  --color-surface-strong: #f1f5f9;
-  --color-surface-dark: #0f172a;
-  --color-surface-dark-elevated: #1e293b;
-  
-  --color-on-primary: #ffffff;
-  --color-on-dark: #ffffff;
-  --color-on-dark-soft: #a8a29e;
-  
-  --color-gradient-mint: #a7e5d3;
-  --color-gradient-peach: #f4c5a8;
-  --color-gradient-lavender: #c8b8e0;
-  --color-gradient-sky: #a8c8e8;
-  --color-gradient-rose: #e8b8c4;
-  
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-base: 16px;
-  --spacing-md: 20px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-xxl: 48px;
-  --spacing-section: 96px;
+  --font-sans: 'Archivo', system-ui, sans-serif;
+
+  --color-leaf: #1f3d2b;
+  --color-leaf-dark: #14291d;
+  --color-matcha: #7fa650;
+  --color-mark: #cfe88a;
+  --color-foam: #eef4e4;
+  --color-paper: #ffffff;
+  --color-ink: #16211b;
+  --color-muted: #56635b;
+  --color-line: #d8e0d0;
+  --color-danger: #b23a22;
+  --color-amber: #8a5a12;
 }
 
 @layer base {
-  html, body {
-    height: 100%;
-    margin: 0;
-  }
-  
-  body {
-    background-color: var(--color-canvas);
+  html {
     color: var(--color-ink);
-    font-family: var(--font-sans);
-    letter-spacing: 0.16px; /* Editorial body letter-spacing */
+    background: var(--color-paper);
     -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
   }
-  
-  #root {
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
+
+  h1, h2, h3 {
+    font-stretch: 112%;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled), select:not(:disabled), summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-matcha);
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: rgb(20 41 29 / 0.45);
+  }
+
+  /* The highlighter: a skill that was found. Used for nothing else except the wordmark. */
+  mark {
+    color: inherit;
+    background: linear-gradient(var(--color-mark), var(--color-mark)) 0 60% / 100% 86% no-repeat;
+    padding: 0 0.08em;
+    margin: 0 -0.08em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 }
 
 @layer utilities {
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: var(--color-hairline-strong);
-    border-radius: 10px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-muted);
+  .font-wide {
+    font-stretch: 125%;
   }
 
-  .animate-pulse-slow {
-    animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  }
-  
-  .glass-panel {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--color-hairline-soft);
+  .mark-draw mark {
+    animation: mark-draw 420ms ease-out backwards;
   }
 }
 
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: .7;
+@keyframes mark-draw {
+  from { background-size: 0 86%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
   }
 }
